@@ -1,0 +1,62 @@
+# Spoken clips: file name (res/raw/<name>.wav) TAB text. {X} marks letter X, said as its name only.
+name_a	{A}
+name_b	{B}
+name_c	{C}
+name_d	{D}
+name_e	{E}
+name_f	{F}
+name_g	{G}
+name_h	{H}
+name_i	{I}
+name_j	{J}
+name_k	{K}
+name_l	{L}
+name_m	{M}
+name_n	{N}
+name_o	{O}
+name_p	{P}
+name_q	{Q}
+name_r	{R}
+name_s	{S}
+name_t	{T}
+name_u	{U}
+name_v	{V}
+name_w	{W}
+name_x	{X}
+name_y	{Y}
+name_z	{Z}
+find_a	Can you find {A}?
+find_b	Can you find {B}?
+find_c	Can you find {C}?
+find_d	Can you find {D}?
+find_e	Can you find {E}?
+find_f	Can you find {F}?
+find_g	Can you find {G}?
+find_h	Can you find {H}?
+find_i	Can you find {I}?
+find_j	Can you find {J}?
+find_k	Can you find {K}?
+find_l	Can you find {L}?
+find_m	Can you find {M}?
+find_n	Can you find {N}?
+find_o	Can you find {O}?
+find_p	Can you find {P}?
+find_q	Can you find {Q}?
+find_r	Can you find {R}?
+find_s	Can you find {S}?
+find_t	Can you find {T}?
+find_u	Can you find {U}?
+find_v	Can you find {V}?
+find_w	Can you find {W}?
+find_x	Can you find {X}?
+find_y	Can you find {Y}?
+find_z	Can you find {Z}?
+intro_explore	Press any letter!
+intro_find_it	Let's play find the letter!
+intro_abc_order	Let's go from {A} to {Z}!
+praise_great_job	Great job!
+praise_you_found_it	You found it!
+praise_awesome	Awesome!
+praise_hooray	Hooray!
+praise_well_done	Well done!
+line_you_did_it	You did it!
