@@ -2,7 +2,6 @@ package app.abckeys.audio
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.MediaMetadataRetriever
 import android.media.SoundPool
 import android.util.Log
 import app.abckeys.game.Clip
@@ -15,7 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Preloads every [Clip] into a SoundPool. One voice channel speaks clip lists in order; tones play over it. */
+/** Preloads every [Clip] into a SoundPool. Speech goes through one voice channel, clip after clip; tones play over it. */
 class SoundBoard(private val context: Context, private val scope: CoroutineScope, onReady: () -> Unit) {
     private class Sample(val soundId: Int, val durationMs: Long)
 
@@ -55,7 +54,8 @@ class SoundBoard(private val context: Context, private val scope: CoroutineScope
             for (clip in clips) {
                 val sample = samples[clip] ?: continue
                 voiceStream = pool.play(sample.soundId, 1f, 1f, 1, 0, 1f)
-                delay(sample.durationMs)
+                Log.d(TAG, "voice ${clip.rawName} ${sample.durationMs} ms")
+                delay(sample.durationMs + GAP_MS)
             }
         }
     }
@@ -72,20 +72,12 @@ class SoundBoard(private val context: Context, private val scope: CoroutineScope
     private fun load(clip: Clip): Sample {
         val resId = context.resources.getIdentifier(clip.rawName, "raw", context.packageName)
         check(resId != 0) { "missing raw/${clip.rawName}; run tools/gen-audio.sh" }
-        val durationMs = context.resources.openRawResourceFd(resId).use { fd ->
-            MediaMetadataRetriever().run {
-                try {
-                    setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
-                    extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
-                } finally {
-                    release()
-                }
-            }
-        }
+        val durationMs = context.resources.openRawResource(resId).use { wavDurationMs(it.readBytes()) }
         return Sample(pool.load(context, resId, 1), durationMs)
     }
 
     private companion object {
         const val TAG = "SoundBoard"
+        const val GAP_MS = 150L
     }
 }
