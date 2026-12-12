@@ -3,8 +3,11 @@
 # File names must match Clip.rawName; ClipFilesTest checks that.
 #
 # ENGINE picks the speech source. An engine is two functions:
-#   <engine>_letter X       prints how to write letter X so the engine says only its name
-#   <engine>_synth OUT TEXT writes TEXT as speech to OUT, in any format ffmpeg reads
+#   <engine>_letter X         prints how to write letter X in TEXT so the engine says only its name
+#   <engine>_synth NAME TEXT  prints the path of an audio file, in any format ffmpeg reads, for clip NAME saying TEXT
+# Engines:
+#   macos_say  synthesizes with `say` (VOICE, RATE)
+#   files      uses pre-made recordings, VOICE_DIR/<name>.<any extension>
 set -euo pipefail
 
 ENGINE="${ENGINE:-macos_say}"
@@ -19,7 +22,20 @@ lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
 
 # `say` reads an uppercase letter as "capital X" and a bare "a" in a sentence as the article, so letters go lowercase in literal mode.
 macos_say_letter() { printf '[[char LTRL]]%s[[char NORM]]' "$(lower "$1")"; }
-macos_say_synth() { say -v "${VOICE:-Samantha}" -r "${RATE:-165}" -o "$1" "$2"; }
+macos_say_synth() {
+  say -v "${VOICE:-Samantha}" -r "${RATE:-165}" -o "$WORK/$1.aiff" "$2"
+  printf '%s' "$WORK/$1.aiff"
+}
+
+files_letter() { printf '%s' "$1"; }
+files_synth() {
+  local f
+  for f in "${VOICE_DIR:?set VOICE_DIR}/$1".*; do
+    [[ -f $f ]] && { printf '%s' "$f"; return; }
+  done
+  echo "no recording for $1 in $VOICE_DIR" >&2
+  return 1
+}
 
 render() {
   local text="$1" out="" re='^([^{]*)[{]([A-Z])[}](.*)$'
@@ -31,9 +47,9 @@ render() {
 }
 
 speak() {
-  local name="$1" text="$2"
-  "${ENGINE}_synth" "$WORK/$name.aiff" "$text"
-  ffmpeg -nostdin -loglevel error -y -i "$WORK/$name.aiff" \
+  local name="$1" text="$2" source
+  source="$("${ENGINE}_synth" "$name" "$text")"
+  ffmpeg -nostdin -loglevel error -y -i "$source" \
     -af "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,afade=t=in:d=0.005" \
     -ar 22050 -ac 1 -c:a pcm_s16le "$OUT/$name.wav"
 }
