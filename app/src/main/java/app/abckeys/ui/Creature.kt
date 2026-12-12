@@ -118,7 +118,7 @@ private fun DrawScope.drawCreature(blink: Float, armLift: Float, wave: Float) {
     val armWidth = w * 0.07f
     for (side in listOf(-1f, 1f)) {
         val shoulder = Offset(cx + side * bodySize.width * 0.46f, bodyTop + bodySize.height * 0.5f)
-        val angle = side * (20f + 110f * armLift + 15f * wave * side)
+        val angle = -side * (40f + 100f * armLift + 15f * wave * side)
         rotate(angle, pivot = shoulder) {
             drawLine(body, shoulder, shoulder + Offset(0f, h * 0.22f), strokeWidth = armWidth, cap = StrokeCap.Round)
         }

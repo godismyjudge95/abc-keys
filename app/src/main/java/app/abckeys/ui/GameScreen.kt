@@ -42,7 +42,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -109,19 +108,14 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
                 Progress(state, Modifier.fillMaxWidth().height(30.dp))
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LetterCard(
-                        state.shown,
-                        pulse.seq,
+                        state,
+                        pulse,
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .onGloballyPositioned { cardCenter = it.boundsInRoot().center },
                     )
-                    Column(
-                        Modifier.width(150.dp).fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Bottom,
-                    ) {
-                        Bubble(state, pulse, Modifier.weight(1f))
+                    Box(Modifier.width(150.dp).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
                         Creature(
                             if (celebrating) Mood.Dance else mood,
                             cue = pulse.seq,
@@ -191,33 +185,56 @@ private fun Label(text: String, size: Dp, color: Color, modifier: Modifier = Mod
     )
 }
 
+/** The last pressed letter, or what the child is looking for: a "?", or the faint hint after a few misses. */
 @Composable
-private fun LetterCard(letter: Letter?, seq: Int, modifier: Modifier) {
+private fun LetterCard(state: GameState, pulse: Pulse, modifier: Modifier) {
     val pop = remember { Animatable(1f) }
-    LaunchedEffect(seq) {
+    val wiggle = remember { Animatable(0f) }
+    LaunchedEffect(pulse.seq) {
         pop.snapTo(0.55f)
         pop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow))
     }
-    val color = letter?.color ?: Color.White
+    LaunchedEffect(pulse.seq) {
+        if (pulse.reaction == Reaction.Wrong) {
+            for (angle in listOf(-6f, 5f, -3f, 2f, 0f)) wiggle.animateTo(angle, tween(70))
+        }
+    }
+    val letter = state.shown
     Box(
         modifier
             .graphicsLayer {
                 scaleX = pop.value
                 scaleY = pop.value
+                rotationZ = wiggle.value
             }
             .shadow(10.dp, RoundedCornerShape(36.dp))
-            .background(color, RoundedCornerShape(36.dp)),
+            .background(letter?.color ?: Color.White, RoundedCornerShape(36.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        if (letter == null) {
-            Label("Aa", 150.dp, Palette.ink.copy(alpha = 0.12f))
-        } else {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                Label(letter.char.toString(), 190.dp, Color.White)
-                Label(letter.lower.toString(), 130.dp, Color.White.copy(alpha = 0.85f), Modifier.padding(bottom = 6.dp))
-            }
+        val hint = state.round.hint
+        when {
+            letter != null -> BigLetter(letter, Color.White)
+            hint != null -> BigLetter(hint, hint.color.copy(alpha = 0.3f))
+            state.round is Round.Explore -> Label("Aa", 150.dp, Palette.ink.copy(alpha = 0.12f))
+            else -> Question()
         }
     }
+}
+
+@Composable
+private fun BigLetter(letter: Letter, color: Color) {
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        Label(letter.char.toString(), 190.dp, color)
+        Label(letter.lower.toString(), 130.dp, color.copy(alpha = color.alpha * 0.85f), Modifier.padding(bottom = 6.dp))
+    }
+}
+
+@Composable
+private fun Question() {
+    val breathe by rememberInfiniteTransition(label = "question").animateFloat(
+        0.92f, 1.08f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "question",
+    )
+    Label("?", 200.dp, Palette.ink.copy(alpha = 0.75f), Modifier.scale(breathe))
 }
 
 @Composable
@@ -230,7 +247,7 @@ private fun Progress(state: GameState, modifier: Modifier) {
         is Round.AbcOrder -> Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Letter.all.forEach { letter ->
                 val done = letter.index < round.done
-                val next = letter == round.next
+                val hinted = letter == round.hint
                 Box(
                     Modifier
                         .weight(1f)
@@ -238,15 +255,15 @@ private fun Progress(state: GameState, modifier: Modifier) {
                         .background(
                             when {
                                 done -> letter.color
-                                next -> Color.White
+                                hinted -> Color.White
                                 else -> Color.White.copy(alpha = 0.5f)
                             },
                             RoundedCornerShape(6.dp),
                         )
-                        .then(if (next) Modifier.border(2.dp, letter.color, RoundedCornerShape(6.dp)) else Modifier),
+                        .then(if (hinted) Modifier.border(2.dp, letter.color, RoundedCornerShape(6.dp)) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Label(letter.char.toString(), 13.dp, if (done) Color.White else Palette.ink.copy(alpha = if (next) 1f else 0.35f))
+                    Label(letter.char.toString(), 13.dp, if (done) Color.White else Palette.ink.copy(alpha = if (hinted) 1f else 0.35f))
                 }
             }
         }
@@ -266,66 +283,6 @@ private fun Star(filled: Boolean, modifier: Modifier) {
                     drawPath(unitStar, Palette.star, style = Stroke(width = 0.12f))
                 }
             }
-        }
-    }
-}
-
-/** What the creature is asking for: the hidden target in FindIt, the next letter in AbcOrder. */
-@Composable
-private fun Bubble(state: GameState, pulse: Pulse, modifier: Modifier) {
-    val round = state.round
-    val (text, color, glow) = when (round) {
-        is Round.Explore -> return Spacer(modifier)
-        is Round.FindIt -> if (round.misses > 0) {
-            Triple(round.target.char.toString(), round.target.color.copy(alpha = 0.6f), false)
-        } else {
-            Triple("?", Palette.ink, false)
-        }
-        is Round.AbcOrder -> {
-            val next = round.next ?: return Spacer(modifier)
-            Triple(next.char.toString(), next.color, true)
-        }
-    }
-    val wiggle = remember { Animatable(0f) }
-    LaunchedEffect(pulse.seq) {
-        if (pulse.reaction == Reaction.Wrong) {
-            for (angle in listOf(-14f, 12f, -9f, 6f, 0f)) wiggle.animateTo(angle, tween(70))
-        }
-    }
-    val breathe by rememberInfiniteTransition(label = "glow").animateFloat(
-        0.6f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "glow",
-    )
-    Column(
-        modifier.graphicsLayer { rotationZ = wiggle.value },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Bottom,
-    ) {
-        Box(
-            Modifier
-                .size(92.dp)
-                .then(
-                    if (glow) {
-                        Modifier.shadow((14 * breathe).dp, RoundedCornerShape(28.dp), spotColor = color, ambientColor = color)
-                    } else {
-                        Modifier.shadow(4.dp, RoundedCornerShape(28.dp))
-                    },
-                )
-                .background(Color.White, RoundedCornerShape(28.dp))
-                .then(if (glow) Modifier.border(4.dp, color.copy(alpha = breathe), RoundedCornerShape(28.dp)) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Label(text, 64.dp, color)
-        }
-        Canvas(Modifier.size(22.dp, 12.dp)) {
-            drawPath(
-                Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, 0f)
-                    lineTo(size.width / 2, size.height)
-                    close()
-                },
-                Color.White,
-            )
         }
     }
 }

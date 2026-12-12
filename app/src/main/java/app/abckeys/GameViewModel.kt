@@ -30,7 +30,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val _pulse = MutableStateFlow(Pulse(null, 0))
     val pulse: StateFlow<Pulse> = _pulse.asStateFlow()
 
-    private val sounds = SoundBoard(app, viewModelScope) { onEvent(GameEvent.ModeChosen(Mode.Explore)) }
+    private val sounds = SoundBoard(
+        app,
+        viewModelScope,
+        onClipStarted = { onEvent(GameEvent.ClipStarted(it)) },
+        onReady = { onEvent(GameEvent.ModeChosen(Mode.Explore)) },
+    )
     private var celebration: Job? = null
 
     fun onEvent(event: GameEvent) {

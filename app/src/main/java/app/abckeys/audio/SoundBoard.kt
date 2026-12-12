@@ -15,7 +15,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Preloads every [Clip] into a SoundPool and plays them on one channel, one clip at a time. */
-class SoundBoard(private val context: Context, private val scope: CoroutineScope, onReady: () -> Unit) {
+class SoundBoard(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val onClipStarted: (Clip) -> Unit,
+    onReady: () -> Unit,
+) {
     private class Sample(val soundId: Int, val durationMs: Long)
 
     private val pool = SoundPool.Builder()
@@ -55,6 +60,7 @@ class SoundBoard(private val context: Context, private val scope: CoroutineScope
                 val sample = samples[clip] ?: continue
                 stream = pool.play(sample.soundId, 1f, 1f, 1, 0, 1f)
                 Log.d(TAG, "play ${clip.rawName} ${sample.durationMs} ms")
+                onClipStarted(clip)
                 delay(sample.durationMs + GAP_MS)
             }
         }
