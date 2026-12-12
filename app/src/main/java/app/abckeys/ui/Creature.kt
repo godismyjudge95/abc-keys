@@ -39,9 +39,9 @@ private val body = Color(0xFF7B61FF)
 private val belly = Color(0xFFB9A8FF)
 private val cheek = Color(0xFFFF8FB1)
 
-/** The game's friend. Everything it does is driven by [mood]. */
+/** The game's friend. A new [cue] replays the one-shot move of [mood], so two right answers in a row hop twice. */
 @Composable
-fun Creature(mood: Mood, modifier: Modifier = Modifier) {
+fun Creature(mood: Mood, cue: Int, modifier: Modifier = Modifier) {
     val loop = rememberInfiniteTransition(label = "creature")
     val bob by loop.animateFloat(
         0f, 1f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
@@ -64,7 +64,7 @@ fun Creature(mood: Mood, modifier: Modifier = Modifier) {
     val tilt = remember { Animatable(0f) }
     var armLift by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(mood) {
+    LaunchedEffect(mood, cue) {
         when (mood) {
             Mood.Happy -> {
                 armLift = 1f
@@ -130,8 +130,8 @@ private fun DrawScope.drawCreature(blink: Float, armLift: Float, wave: Float) {
     drawRoundRect(body, topLeft = Offset(bodyLeft, bodyTop), size = bodySize, cornerRadius = CornerRadius(bodySize.width * 0.48f))
     drawOval(
         belly,
-        topLeft = Offset(cx - bodySize.width * 0.3f, bodyTop + bodySize.height * 0.5f),
-        size = Size(bodySize.width * 0.6f, bodySize.height * 0.42f),
+        topLeft = Offset(cx - bodySize.width * 0.28f, bodyTop + bodySize.height * 0.6f),
+        size = Size(bodySize.width * 0.56f, bodySize.height * 0.34f),
     )
 
     val eyeY = bodyTop + bodySize.height * 0.33f
@@ -150,7 +150,7 @@ private fun DrawScope.drawCreature(blink: Float, armLift: Float, wave: Float) {
     val mouth = Size(w * 0.2f, h * 0.12f)
     drawArc(
         Palette.ink, startAngle = 15f, sweepAngle = 150f, useCenter = false,
-        topLeft = Offset(cx - mouth.width / 2, eyeY + h * 0.06f), size = mouth,
+        topLeft = Offset(cx - mouth.width / 2, eyeY + h * 0.03f), size = mouth,
         style = Stroke(width = w * 0.025f, cap = StrokeCap.Round),
     )
 }

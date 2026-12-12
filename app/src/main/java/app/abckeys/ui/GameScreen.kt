@@ -36,12 +36,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -83,7 +84,7 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
 
     LaunchedEffect(pulse.seq) {
         val reaction = pulse.reaction ?: return@LaunchedEffect
-        if (reaction != Reaction.Wrong) field.sparkle(cardCenter, state.shown?.color ?: Palette.star)
+        if (reaction != Reaction.Wrong) field.sparkle(cardCenter)
         mood = when (reaction) {
             Reaction.Correct -> Mood.Happy
             Reaction.Wrong -> Mood.Wrong
@@ -123,7 +124,8 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
                         Bubble(state, pulse, Modifier.weight(1f))
                         Creature(
                             if (celebrating) Mood.Dance else mood,
-                            Modifier.size(140.dp),
+                            cue = pulse.seq,
+                            modifier = Modifier.size(140.dp),
                         )
                     }
                 }
@@ -147,6 +149,7 @@ private fun ModeRail(current: Mode, onModeChosen: (Mode) -> Unit, modifier: Modi
                     .shadow(if (selected) 6.dp else 2.dp, RoundedCornerShape(22.dp))
                     .background(if (selected) mode.color else Color.White, RoundedCornerShape(22.dp))
                     .border(3.dp, mode.color, RoundedCornerShape(22.dp))
+                    .focusProperties { canFocus = false }
                     .clickable { onModeChosen(mode) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -274,7 +277,7 @@ private fun Bubble(state: GameState, pulse: Pulse, modifier: Modifier) {
     val (text, color, glow) = when (round) {
         is Round.Explore -> return Spacer(modifier)
         is Round.FindIt -> if (round.misses > 0) {
-            Triple(round.target.char.toString(), round.target.color.copy(alpha = 0.45f), false)
+            Triple(round.target.char.toString(), round.target.color.copy(alpha = 0.6f), false)
         } else {
             Triple("?", Palette.ink, false)
         }
@@ -292,17 +295,37 @@ private fun Bubble(state: GameState, pulse: Pulse, modifier: Modifier) {
     val breathe by rememberInfiniteTransition(label = "glow").animateFloat(
         0.6f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "glow",
     )
-    Box(modifier.padding(bottom = 4.dp), contentAlignment = Alignment.BottomCenter) {
+    Column(
+        modifier.graphicsLayer { rotationZ = wiggle.value },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
+    ) {
         Box(
             Modifier
                 .size(92.dp)
-                .graphicsLayer { rotationZ = wiggle.value }
-                .then(if (glow) Modifier.shadow((14 * breathe).dp, RoundedCornerShape(28.dp), spotColor = color, ambientColor = color) else Modifier.shadow(4.dp, RoundedCornerShape(28.dp)))
+                .then(
+                    if (glow) {
+                        Modifier.shadow((14 * breathe).dp, RoundedCornerShape(28.dp), spotColor = color, ambientColor = color)
+                    } else {
+                        Modifier.shadow(4.dp, RoundedCornerShape(28.dp))
+                    },
+                )
                 .background(Color.White, RoundedCornerShape(28.dp))
                 .then(if (glow) Modifier.border(4.dp, color.copy(alpha = breathe), RoundedCornerShape(28.dp)) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Label(text, 64.dp, color, Modifier.alpha(1f))
+            Label(text, 64.dp, color)
+        }
+        Canvas(Modifier.size(22.dp, 12.dp)) {
+            drawPath(
+                Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(size.width, 0f)
+                    lineTo(size.width / 2, size.height)
+                    close()
+                },
+                Color.White,
+            )
         }
     }
 }

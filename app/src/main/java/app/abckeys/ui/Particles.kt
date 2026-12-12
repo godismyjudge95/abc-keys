@@ -66,7 +66,7 @@ class ParticleField(private val random: Random = Random.Default) {
         bursts++
     }
 
-    fun sparkle(center: Offset, color: Color) {
+    fun sparkle(center: Offset) {
         repeat(18) { i ->
             val a = (i / 18f) * 2f * PI.toFloat() + random.range(-0.15f, 0.15f)
             val speed = random.range(380f, 720f)
@@ -75,7 +75,7 @@ class ParticleField(private val random: Random = Random.Default) {
                 vx = cos(a) * speed, vy = sin(a) * speed,
                 angle = random.range(0f, 360f), spin = random.range(-300f, 300f),
                 size = random.range(16f, 30f),
-                color = if (i % 3 == 0) Palette.star else color.copy(alpha = 1f),
+                color = if (i % 3 == 0) Palette.star else Color.White,
                 shape = if (i % 2 == 0) Shape.Star else Shape.Dot,
                 life = 0.8f, gravity = 200f, drag = 3.5f,
             )
