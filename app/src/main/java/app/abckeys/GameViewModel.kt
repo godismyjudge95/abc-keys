@@ -40,8 +40,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun run(effect: Effect) = when (effect) {
-        is Effect.Say -> sounds.say(effect.clips)
-        is Effect.Play -> sounds.play(effect.clip)
+        is Effect.Play -> sounds.play(effect.clips)
         is Effect.React -> _pulse.update { Pulse(effect.reaction, it.seq + 1) }
         Effect.Celebrate -> {
             celebration?.cancel()
@@ -55,6 +54,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() = sounds.release()
 
     companion object {
-        const val CELEBRATION_MS = 3800L
+        const val CELEBRATION_MS = 4000L
     }
 }

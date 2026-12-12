@@ -41,11 +41,8 @@ sealed interface GameEvent {
 enum class Reaction { Pressed, Correct, Wrong }
 
 sealed interface Effect {
-    /** Plays clips back to back on the voice channel and cuts off what it was saying. */
-    data class Say(val clips: List<Clip>) : Effect
-
-    /** Plays a clip over whatever else is playing. */
-    data class Play(val clip: Clip) : Effect
+    /** Plays clips one after another on the app's only sound channel, cutting off whatever was playing. */
+    data class Play(val clips: List<Clip>) : Effect
 
     data class React(val reaction: Reaction) : Effect
 
@@ -63,20 +60,20 @@ val initialState = GameState(Round.Explore())
 fun reduce(state: GameState, event: GameEvent, random: Random): Transition = when (event) {
     is GameEvent.ModeChosen -> {
         val round = start(event.mode, random)
-        Transition(GameState(round), listOf(Effect.Say(listOf(Clip.Intro(event.mode)) + prompt(round))))
+        Transition(GameState(round), listOf(Effect.Play(listOf(Clip.Intro(event.mode)) + prompt(round))))
     }
 
     GameEvent.CelebrationFinished ->
         if (state.phase == Phase.Celebrating) {
             val round = afterParty(state.round, random)
-            Transition(state.copy(round = round, phase = Phase.Playing), listOfNotNull(sayPrompt(round)))
+            Transition(state.copy(round = round, phase = Phase.Playing), listOfNotNull(playPrompt(round)))
         } else {
             Transition(state)
         }
 
     GameEvent.Repeat ->
         if (state.phase == Phase.Playing) {
-            Transition(state, listOfNotNull(sayPrompt(state.round) ?: state.shown?.let { say(Clip.Name(it)) }))
+            Transition(state, listOfNotNull(playPrompt(state.round) ?: state.shown?.let { play(Clip.Name(it)) }))
         } else {
             Transition(state)
         }
@@ -103,7 +100,7 @@ private fun prompt(round: Round): List<Clip> = when (round) {
     is Round.AbcOrder -> listOfNotNull(round.next?.let(Clip::Find))
 }
 
-private fun sayPrompt(round: Round): Effect? = prompt(round).takeIf { it.isNotEmpty() }?.let(Effect::Say)
+private fun playPrompt(round: Round): Effect? = prompt(round).takeIf { it.isNotEmpty() }?.let(Effect::Play)
 
 private fun press(round: Round, letter: Letter, random: Random): Transition = when (round) {
     is Round.Explore -> {
@@ -112,7 +109,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
         if (presses % EXPLORE_PRESSES_PER_PARTY == 0) {
             party(next, letter, Reaction.Pressed)
         } else {
-            Transition(next, listOf(say(Clip.Name(letter)), Effect.React(Reaction.Pressed)))
+            Transition(next, listOf(play(Clip.Name(letter)), Effect.React(Reaction.Pressed)))
         }
     }
 
@@ -126,8 +123,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
                 Transition(
                     GameState(Round.FindIt(target, stars), shown = letter),
                     listOf(
-                        Effect.Play(Clip.Tone.Chime),
-                        Effect.Say(listOf(Clip.Name(letter), Clip.Praise.entries.random(random), Clip.Find(target))),
+                        play(Clip.Name(letter), Clip.Tone.Chime, Clip.Praise.entries.random(random), Clip.Find(target)),
                         Effect.React(Reaction.Correct),
                     ),
                 )
@@ -136,8 +132,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
             Transition(
                 GameState(round.copy(misses = round.misses + 1), shown = letter),
                 listOf(
-                    Effect.Play(Clip.Tone.Boop),
-                    Effect.Say(listOf(Clip.Name(letter), Clip.Find(round.target))),
+                    play(Clip.Name(letter), Clip.Tone.Boop, Clip.Find(round.target)),
                     Effect.React(Reaction.Wrong),
                 ),
             )
@@ -151,14 +146,13 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
             if (advanced.next == null) {
                 party(next, letter, Reaction.Correct)
             } else {
-                Transition(next, listOf(Effect.Play(Clip.Tone.Chime), say(Clip.Name(letter)), Effect.React(Reaction.Correct)))
+                Transition(next, listOf(play(Clip.Name(letter), Clip.Tone.Chime), Effect.React(Reaction.Correct)))
             }
         } else {
             Transition(
                 GameState(round, shown = letter),
                 listOf(
-                    Effect.Play(Clip.Tone.Boop),
-                    Effect.Say(listOf(Clip.Name(letter), Clip.Find(expected))),
+                    play(Clip.Name(letter), Clip.Tone.Boop, Clip.Find(expected)),
                     Effect.React(Reaction.Wrong),
                 ),
             )
@@ -169,14 +163,13 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
 private fun party(state: GameState, letter: Letter, reaction: Reaction) = Transition(
     state.copy(phase = Phase.Celebrating),
     listOf(
-        Effect.Play(Clip.Tone.Fanfare),
-        Effect.Say(listOf(Clip.Name(letter), Clip.Line.YouDidIt)),
+        play(Clip.Name(letter), Clip.Tone.Fanfare, Clip.Line.YouDidIt),
         Effect.React(reaction),
         Effect.Celebrate,
     ),
 )
 
-private fun say(clip: Clip) = Effect.Say(listOf(clip))
+private fun play(vararg clips: Clip) = Effect.Play(clips.toList())
 
 private fun pickTarget(except: Letter?, random: Random): Letter =
     Letter.all.filter { it != except }.random(random)

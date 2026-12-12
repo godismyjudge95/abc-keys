@@ -53,7 +53,7 @@ while IFS=$'\t' read -r name text; do
   speak "$name" "$(render "$text")"
 done < "$MANIFEST"
 
-tone tone_chime 0.7 "0.35*($(note 1046.5 0 7) + $(note 1318.5 0.09 5))"
+tone tone_chime 0.5 "0.35*($(note 1046.5 0 7) + $(note 1318.5 0.09 7))"
 tone tone_boop 0.35 "0.3*sin(2*PI*(300*t-160*t*t))*exp(-6*t)"
 tone tone_fanfare 1.6 "0.22*($(note 523.25 0 3) + $(note 659.25 0.12 3) + $(note 783.99 0.24 3) + $(note 1046.5 0.36 1.6) + 0.3*$(note 2093 0.36 2.5))"
 

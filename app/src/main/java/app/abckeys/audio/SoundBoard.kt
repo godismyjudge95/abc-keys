@@ -14,12 +14,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Preloads every [Clip] into a SoundPool. Speech goes through one voice channel, clip after clip; tones play over it. */
+/** Preloads every [Clip] into a SoundPool and plays them on one channel, one clip at a time. */
 class SoundBoard(private val context: Context, private val scope: CoroutineScope, onReady: () -> Unit) {
     private class Sample(val soundId: Int, val durationMs: Long)
 
     private val pool = SoundPool.Builder()
-        .setMaxStreams(4)
+        .setMaxStreams(1)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -29,8 +29,8 @@ class SoundBoard(private val context: Context, private val scope: CoroutineScope
         .build()
 
     private var samples: Map<Clip, Sample> = emptyMap()
-    private var voice: Job? = null
-    private var voiceStream = 0
+    private var queue: Job? = null
+    private var stream = 0
 
     init {
         val allLoaded = CompletableDeferred<Unit>()
@@ -47,25 +47,21 @@ class SoundBoard(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    fun say(clips: List<Clip>) {
-        voice?.cancel()
-        pool.stop(voiceStream)
-        voice = scope.launch {
+    fun play(clips: List<Clip>) {
+        queue?.cancel()
+        pool.stop(stream)
+        queue = scope.launch {
             for (clip in clips) {
                 val sample = samples[clip] ?: continue
-                voiceStream = pool.play(sample.soundId, 1f, 1f, 1, 0, 1f)
-                Log.d(TAG, "voice ${clip.rawName} ${sample.durationMs} ms")
+                stream = pool.play(sample.soundId, 1f, 1f, 1, 0, 1f)
+                Log.d(TAG, "play ${clip.rawName} ${sample.durationMs} ms")
                 delay(sample.durationMs + GAP_MS)
             }
         }
     }
 
-    fun play(clip: Clip) {
-        samples[clip]?.let { pool.play(it.soundId, 0.8f, 0.8f, 0, 0, 1f) }
-    }
-
     fun release() {
-        voice?.cancel()
+        queue?.cancel()
         pool.release()
     }
 
@@ -78,6 +74,6 @@ class SoundBoard(private val context: Context, private val scope: CoroutineScope
 
     private companion object {
         const val TAG = "SoundBoard"
-        const val GAP_MS = 150L
+        const val GAP_MS = 450L
     }
 }
