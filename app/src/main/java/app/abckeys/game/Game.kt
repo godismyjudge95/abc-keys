@@ -91,7 +91,7 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
         if (state.phase == Phase.Playing) press(state.round, event.letter, random) else Transition(state)
 
     is GameEvent.ClipStarted ->
-        Transition(if (event.clip is Clip.Find) state.copy(shown = null) else state)
+        Transition(if (event.clip in prompt(state.round)) state.copy(shown = null) else state)
 }
 
 private fun start(mode: Mode, random: Random): Round = when (mode) {
