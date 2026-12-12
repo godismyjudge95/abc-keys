@@ -137,7 +137,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
                 GameState(round.copy(misses = round.misses + 1), shown = letter),
                 listOf(
                     Effect.Play(Clip.Tone.Boop),
-                    Effect.Say(listOf(Clip.Name(letter), Clip.Line.TryAgain, Clip.Find(round.target))),
+                    Effect.Say(listOf(Clip.Name(letter), Clip.Find(round.target))),
                     Effect.React(Reaction.Wrong),
                 ),
             )

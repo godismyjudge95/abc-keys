@@ -65,8 +65,11 @@ class GameTest {
         assertEquals(1, t.state.findIt.stars)
         assertEquals(target, t.state.shown)
         assertNotEquals(target, t.state.findIt.target)
-        assertEquals(Clip.Name(target), t.said().first())
-        assertEquals(Clip.Find(t.state.findIt.target), t.said().last())
+        val said = t.said()
+        assertEquals(3, said.size)
+        assertEquals(Clip.Name(target), said[0])
+        assertTrue(said[1] is Clip.Praise)
+        assertEquals(Clip.Find(t.state.findIt.target), said[2])
         assertTrue(Effect.React(Reaction.Correct) in t.effects)
     }
 
@@ -103,7 +106,7 @@ class GameTest {
         assertEquals(target, t.state.findIt.target)
         assertEquals(1, t.state.findIt.misses)
         assertEquals(letter(wrong), t.state.shown)
-        assertEquals(listOf(Clip.Name(letter(wrong)), Clip.Line.TryAgain, Clip.Find(target)), t.said())
+        assertEquals(listOf(Clip.Name(letter(wrong)), Clip.Find(target)), t.said())
         assertTrue(Effect.React(Reaction.Wrong) in t.effects)
     }
 
@@ -166,6 +169,22 @@ class GameTest {
         val state = start(Mode.FindIt)
 
         assertEquals(Transition(state), state.on(GameEvent.CelebrationFinished))
+    }
+
+    @Test
+    fun `every transition speaks through at most one voice sequence`() {
+        var state = start(Mode.FindIt)
+        val events = listOf(GameEvent.ModeChosen(Mode.FindIt)) +
+            ('A'..'Z').map { GameEvent.LetterPressed(letter(it)) } +
+            GameEvent.Repeat + GameEvent.ModeChosen(Mode.AbcOrder) +
+            ('A'..'Z').map { GameEvent.LetterPressed(letter(it)) } +
+            GameEvent.CelebrationFinished
+        for (event in events) {
+            val t = state.on(event)
+            assertTrue("$event", t.effects.count { it is Effect.Say } <= 1)
+            assertTrue("$event", t.effects.filterIsInstance<Effect.Play>().all { it.clip is Clip.Tone })
+            state = t.state
+        }
     }
 
     @Test

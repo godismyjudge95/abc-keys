@@ -7,7 +7,7 @@ sealed interface Clip {
 
     enum class Praise : Clip { GreatJob, YouFoundIt, Awesome, Hooray, WellDone }
 
-    enum class Line : Clip { TryAgain, YouDidIt }
+    enum class Line : Clip { YouDidIt }
 
     enum class Tone : Clip { Chime, Boop, Fanfare }
 
@@ -20,7 +20,7 @@ sealed interface Clip {
     }
 }
 
-/** Raw resource name of each clip. tools/gen-audio.sh writes files with these names. */
+/** Raw resource name of each clip. tools/clips.tsv and tools/gen-audio.sh use the same names. */
 val Clip.rawName: String
     get() = when (this) {
         is Clip.Name -> "name_${letter.lower}"
