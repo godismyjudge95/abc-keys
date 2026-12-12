@@ -115,13 +115,11 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
                             .fillMaxHeight()
                             .onGloballyPositioned { cardCenter = it.boundsInRoot().center },
                     )
-                    Box(Modifier.width(150.dp).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                        Creature(
-                            if (celebrating) Mood.Dance else mood,
-                            cue = pulse.seq,
-                            modifier = Modifier.size(140.dp),
-                        )
-                    }
+                    Creature(
+                        if (celebrating) Mood.Dance else mood,
+                        cue = pulse.seq,
+                        modifier = Modifier.width(200.dp).fillMaxHeight(),
+                    )
                 }
             }
         }

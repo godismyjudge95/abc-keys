@@ -14,12 +14,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.abckeys.game.gameEventForKey
 import app.abckeys.ui.AbcKeysApp
+import app.rive.runtime.kotlin.core.Rive
 
 class MainActivity : ComponentActivity() {
     private val game: GameViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Rive.init(applicationContext)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumeControlStream = AudioManager.STREAM_MUSIC
