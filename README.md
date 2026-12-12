@@ -20,5 +20,5 @@ ENGINE=files VOICE_DIR=path/to/recordings tools/gen-audio.sh   # one <name>.<ext
 
 ## Credits
 
-- Character: [Cloud Character, 6 Expressions](https://rive.app/community/files/26964-50676-rive-app-mascot-cloud-character-with-state-machine-and-6-expressions/) by AnggaMotion, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Character: [Owly - interactive owl mascot with 10 moods](https://rive.app/community/files/29300-55492-owly-interactive-owl-mascot-with-10-moods/) by charmotion, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Font: [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka), SIL Open Font License 1.1 (`third_party/fredoka/OFL.txt`).

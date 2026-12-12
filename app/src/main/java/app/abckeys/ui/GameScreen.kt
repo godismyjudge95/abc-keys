@@ -118,7 +118,7 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
                     Creature(
                         if (celebrating) Mood.Dance else mood,
                         cue = pulse.seq,
-                        modifier = Modifier.width(200.dp).fillMaxHeight(),
+                        modifier = Modifier.width(210.dp).fillMaxHeight(),
                     )
                 }
             }
