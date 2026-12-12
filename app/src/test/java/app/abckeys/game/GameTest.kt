@@ -188,6 +188,69 @@ class GameTest {
     }
 
     @Test
+    fun `find it hides the target at the start`() {
+        val state = start(Mode.FindIt)
+
+        assertEquals(null, state.shown)
+        assertEquals(null, state.round.hint)
+    }
+
+    @Test
+    fun `find it reveals the letter on a correct press`() {
+        val state = start(Mode.FindIt)
+        val target = state.findIt.target
+
+        assertEquals(target, state.press(target.char).state.shown)
+    }
+
+    @Test
+    fun `a wrong press shows the pressed letter until the prompt plays again`() {
+        val state = start(Mode.FindIt)
+        val wrong = state.otherThanTarget()
+
+        val pressed = state.press(wrong).state
+        assertEquals(letter(wrong), pressed.shown)
+
+        val afterName = pressed.on(GameEvent.ClipStarted(Clip.Name(letter(wrong)))).state
+        assertEquals(letter(wrong), afterName.shown)
+
+        val prompted = afterName.on(GameEvent.ClipStarted(Clip.Find(state.findIt.target))).state
+        assertEquals(null, prompted.shown)
+        assertEquals(null, prompted.round.hint)
+    }
+
+    @Test
+    fun `find it hints the target after three misses and resets the hint on a new target`() {
+        var state = start(Mode.FindIt)
+        val target = state.findIt.target
+        val wrong = state.otherThanTarget()
+        repeat(2) {
+            state = state.press(wrong).state
+            assertEquals(null, state.round.hint)
+        }
+
+        state = state.press(wrong).state
+        assertEquals(target, state.round.hint)
+
+        state = state.press(target.char).state
+        assertEquals(null, state.round.hint)
+        assertEquals(0, state.findIt.misses)
+    }
+
+    @Test
+    fun `abc order hints the next letter after three misses and resets after it is found`() {
+        var state = start(Mode.AbcOrder).press('A').state
+        repeat(2) { state = state.press('X').state }
+        assertEquals(null, state.round.hint)
+
+        state = state.press('X').state
+        assertEquals(letter('B'), state.round.hint)
+
+        state = state.press('B').state
+        assertEquals(null, state.round.hint)
+    }
+
+    @Test
     fun `repeat replays the current prompt`() {
         val state = start(Mode.FindIt)
 

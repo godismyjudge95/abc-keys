@@ -4,27 +4,33 @@ import kotlin.random.Random
 
 enum class Mode { Explore, FindIt, AbcOrder }
 
+/** The letter the child must press is heard, never seen, until [hint] reveals it after a few misses. */
 sealed interface Round {
     val mode: Mode
+    val hint: Letter?
 
     data class Explore(val presses: Int = 0) : Round {
         override val mode get() = Mode.Explore
+        override val hint: Letter? get() = null
     }
 
+    /** [misses] counts wrong presses on the current [target] only. */
     data class FindIt(val target: Letter, val stars: Int = 0, val misses: Int = 0) : Round {
         override val mode get() = Mode.FindIt
+        override val hint get() = target.takeIf { misses >= MISSES_BEFORE_HINT }
     }
 
-    /** [done] counts letters already pressed in order; 26 only while celebrating. */
-    data class AbcOrder(val done: Int = 0) : Round {
+    /** [done] counts letters already pressed in order; 26 only while celebrating. [misses] counts wrong presses on [next]. */
+    data class AbcOrder(val done: Int = 0, val misses: Int = 0) : Round {
         override val mode get() = Mode.AbcOrder
         val next: Letter? get() = Letter.all.getOrNull(done)
+        override val hint get() = next?.takeIf { misses >= MISSES_BEFORE_HINT }
     }
 }
 
 enum class Phase { Playing, Celebrating }
 
-/** [shown] is the last letter the child pressed, drawn big on the card. */
+/** [shown] is the last letter the child pressed, drawn big on the card until the next prompt starts. */
 data class GameState(
     val round: Round,
     val shown: Letter? = null,
@@ -36,6 +42,9 @@ sealed interface GameEvent {
     data class ModeChosen(val mode: Mode) : GameEvent
     data object Repeat : GameEvent
     data object CelebrationFinished : GameEvent
+
+    /** The sound channel started [clip]. */
+    data class ClipStarted(val clip: Clip) : GameEvent
 }
 
 enum class Reaction { Pressed, Correct, Wrong }
@@ -54,6 +63,7 @@ data class Transition(val state: GameState, val effects: List<Effect> = emptyLis
 
 const val EXPLORE_PRESSES_PER_PARTY = 15
 const val STARS_PER_PARTY = 5
+const val MISSES_BEFORE_HINT = 3
 
 val initialState = GameState(Round.Explore())
 
@@ -80,6 +90,9 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
 
     is GameEvent.LetterPressed ->
         if (state.phase == Phase.Playing) press(state.round, event.letter, random) else Transition(state)
+
+    is GameEvent.ClipStarted ->
+        Transition(if (event.clip is Clip.Find) state.copy(shown = null) else state)
 }
 
 private fun start(mode: Mode, random: Random): Round = when (mode) {
@@ -141,7 +154,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
     is Round.AbcOrder -> {
         val expected = checkNotNull(round.next) { "a finished AbcOrder round only exists while celebrating" }
         if (letter == expected) {
-            val advanced = Round.AbcOrder(round.done + 1)
+            val advanced = Round.AbcOrder(done = round.done + 1)
             val next = GameState(advanced, shown = letter)
             if (advanced.next == null) {
                 party(next, letter, Reaction.Correct)
@@ -150,7 +163,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
             }
         } else {
             Transition(
-                GameState(round, shown = letter),
+                GameState(round.copy(misses = round.misses + 1), shown = letter),
                 listOf(
                     play(Clip.Name(letter), Clip.Tone.Boop, Clip.Find(expected)),
                     Effect.React(Reaction.Wrong),
