@@ -256,4 +256,111 @@ class GameTest {
 
         assertEquals(listOf(Clip.Find(state.findIt.target)), state.on(GameEvent.Repeat).played())
     }
+
+    @Test
+    fun `pictures starts with the picture and its word, and hides the letter`() {
+        val t = initialState.on(GameEvent.ModeChosen(Mode.Picture))
+        val target = t.state.findIt.target
+
+        assertEquals(target.word, t.state.pictured)
+        assertEquals(null, t.state.shown)
+        assertEquals(null, t.state.round.hint)
+        assertEquals(listOf(Clip.Intro(Mode.Picture), Clip.AskWord(target.word)), t.played())
+    }
+
+    @Test
+    fun `pictures correct press reveals the letter next to its picture, then shows the next picture`() {
+        val state = start(Mode.Picture)
+        val target = state.findIt.target
+
+        val t = state.press(target.char)
+
+        assertEquals(target, t.state.shown)
+        assertEquals(target.word, t.state.pictured)
+        assertEquals(1, t.state.findIt.stars)
+        val next = t.state.findIt.target
+        assertNotEquals(target, next)
+        val played = t.played()
+        assertEquals(listOf(Clip.IsFor(target.word), Clip.Tone.Chime), played.take(2))
+        assertTrue(played[2] is Clip.Praise)
+        assertEquals(Clip.AskWord(next.word), played[3])
+        assertTrue(Effect.React(Reaction.Correct) in t.effects)
+
+        val prompted = t.state.on(GameEvent.ClipStarted(Clip.AskWord(next.word))).state
+        assertEquals(null, prompted.shown)
+        assertEquals(next.word, prompted.pictured)
+    }
+
+    @Test
+    fun `pictures wrong press says the pressed letter and asks about the same picture again`() {
+        val state = start(Mode.Picture)
+        val target = state.findIt.target
+        val wrong = state.otherThanTarget()
+
+        val t = state.press(wrong)
+
+        assertEquals(letter(wrong), t.state.shown)
+        assertEquals(target.word, t.state.pictured)
+        assertEquals(listOf(Clip.Name(letter(wrong)), Clip.Tone.Boop, Clip.AskWord(target.word)), t.played())
+        assertTrue(Effect.React(Reaction.Wrong) in t.effects)
+
+        val prompted = t.state.on(GameEvent.ClipStarted(Clip.AskWord(target.word))).state
+        assertEquals(null, prompted.shown)
+        assertEquals(target.word, prompted.pictured)
+    }
+
+    @Test
+    fun `pictures hints the letter after three misses and resets on the next word`() {
+        var state = start(Mode.Picture)
+        val target = state.findIt.target
+        val wrong = state.otherThanTarget()
+        repeat(2) { state = state.press(wrong).state }
+        assertEquals(null, state.round.hint)
+
+        state = state.press(wrong).state
+        assertEquals(target, state.round.hint)
+
+        state = state.press(target.char).state
+        assertEquals(null, state.round.hint)
+    }
+
+    @Test
+    fun `pictures never asks for the same word twice in a row`() {
+        var state = start(Mode.Picture)
+        repeat(200) {
+            val before = state.findIt.target
+            state = state.press(before.char).state
+            if (state.phase == Phase.Celebrating) state = state.on(GameEvent.CelebrationFinished).state
+            assertNotEquals(before, state.findIt.target)
+        }
+    }
+
+    @Test
+    fun `pictures fifth correct press celebrates with the word, then asks a new word`() {
+        var state = start(Mode.Picture)
+        repeat(4) { state = state.press(state.findIt.target.char).state }
+        val last = state.findIt.target
+
+        val party = state.press(last.char)
+
+        assertEquals(Phase.Celebrating, party.state.phase)
+        assertTrue(Effect.Celebrate in party.effects)
+        assertEquals(listOf(Clip.IsFor(last.word), Clip.Tone.Fanfare, Clip.Line.YouDidIt), party.played())
+        assertEquals(last.word, party.state.pictured)
+
+        val after = party.state.on(GameEvent.CelebrationFinished)
+
+        assertEquals(Mode.Picture, after.state.round.mode)
+        assertEquals(0, after.state.findIt.stars)
+        assertNotEquals(last, after.state.findIt.target)
+        assertEquals(listOf(Clip.AskWord(after.state.findIt.target.word)), after.played())
+    }
+
+    @Test
+    fun `find it shows no picture`() {
+        val state = start(Mode.FindIt)
+
+        assertEquals(null, state.pictured)
+        assertEquals(null, state.press(state.findIt.target.char).state.pictured)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,7 +49,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +68,8 @@ import app.abckeys.game.Phase
 import app.abckeys.game.Reaction
 import app.abckeys.game.Round
 import app.abckeys.game.STARS_PER_PARTY
+import app.abckeys.game.Word
+import app.abckeys.game.word
 import kotlinx.coroutines.delay
 
 @Composable
@@ -147,23 +152,26 @@ private fun ModeRail(current: Mode, onModeChosen: (Mode) -> Unit, modifier: Modi
                 verticalArrangement = Arrangement.Center,
             ) {
                 val ink = if (selected) Color.White else mode.color
-                Label(mode.icon, 26.dp, ink)
+                ModeIcon(mode, ink)
                 Label(mode.label, 13.dp, ink)
             }
         }
     }
 }
 
-private val Mode.icon get() = when (this) {
-    Mode.Explore -> "Aa"
-    Mode.FindIt -> "?"
-    Mode.AbcOrder -> "ABC"
+@Composable
+private fun ModeIcon(mode: Mode, ink: Color) = when (mode) {
+    Mode.Explore -> Label("Aa", 26.dp, ink)
+    Mode.FindIt -> Label("?", 26.dp, ink)
+    Mode.AbcOrder -> Label("ABC", 26.dp, ink)
+    Mode.Picture -> Picture(Letter.all.first().word, Modifier.size(30.dp))
 }
 
 private val Mode.label get() = when (this) {
     Mode.Explore -> "Play"
     Mode.FindIt -> "Find"
     Mode.AbcOrder -> "A to Z"
+    Mode.Picture -> "Pictures"
 }
 
 @Composable
@@ -183,7 +191,10 @@ private fun Label(text: String, size: Dp, color: Color, modifier: Modifier = Mod
     )
 }
 
-/** The last pressed letter, or what the child is looking for: a "?", or the faint hint after a few misses. */
+/**
+ * The last pressed letter, or what the child is looking for: a "?", or the faint hint after a few misses.
+ * In Pictures mode the letter sits next to the picture.
+ */
 @Composable
 private fun LetterCard(state: GameState, pulse: Pulse, modifier: Modifier) {
     val pop = remember { Animatable(1f) }
@@ -209,30 +220,54 @@ private fun LetterCard(state: GameState, pulse: Pulse, modifier: Modifier) {
             .background(letter?.color ?: Color.White, RoundedCornerShape(36.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        val hint = state.round.hint
-        when {
-            letter != null -> BigLetter(letter, Color.White)
-            hint != null -> BigLetter(hint, hint.color.copy(alpha = 0.3f))
-            state.round is Round.Explore -> Label("Aa", 150.dp, Palette.ink.copy(alpha = 0.12f))
-            else -> Question()
+        val picture = state.pictured
+        if (picture == null) {
+            CardLetter(state, 190.dp)
+        } else {
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Picture(picture, Modifier.weight(1f).aspectRatio(1f))
+                BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    // "Ww", the widest pair, is about 1.6 times the letter size wide.
+                    CardLetter(state, maxWidth / 1.6f)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun BigLetter(letter: Letter, color: Color) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Label(letter.char.toString(), 190.dp, color)
-        Label(letter.lower.toString(), 130.dp, color.copy(alpha = color.alpha * 0.85f), Modifier.padding(bottom = 6.dp))
+private fun CardLetter(state: GameState, size: Dp) {
+    val letter = state.shown
+    val hint = state.round.hint
+    when {
+        letter != null -> BigLetter(letter, Color.White, size)
+        hint != null -> BigLetter(hint, hint.color.copy(alpha = 0.3f), size)
+        state.round is Round.Explore -> Label("Aa", 150.dp, Palette.ink.copy(alpha = 0.12f))
+        else -> Question(size * 1.05f)
     }
 }
 
 @Composable
-private fun Question() {
+private fun BigLetter(letter: Letter, color: Color, size: Dp) {
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(size * 0.1f)) {
+        Label(letter.char.toString(), size, color)
+        Label(letter.lower.toString(), size * 0.68f, color.copy(alpha = color.alpha * 0.85f), Modifier.padding(bottom = size * 0.03f))
+    }
+}
+
+@Composable
+private fun Question(size: Dp) {
     val breathe by rememberInfiniteTransition(label = "question").animateFloat(
         0.92f, 1.08f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "question",
     )
-    Label("?", 200.dp, Palette.ink.copy(alpha = 0.75f), Modifier.scale(breathe))
+    Label("?", size, Palette.ink.copy(alpha = 0.75f), Modifier.scale(breathe))
+}
+
+@Composable
+private fun Picture(word: Word, modifier: Modifier) {
+    val context = LocalContext.current
+    val id = remember(word) { context.resources.getIdentifier(word.picture, "drawable", context.packageName) }
+    Image(painterResource(id), contentDescription = word.text, modifier = modifier)
 }
 
 @Composable
