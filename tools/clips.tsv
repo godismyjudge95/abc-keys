@@ -54,6 +54,58 @@ find_z	Can you find {Z}?
 intro_explore	Press any letter!
 intro_find_it	Let's play find the letter!
 intro_abc_order	Let's go from {A} to {Z}!
+word_apple	Apple! What letter does apple start with?
+word_banana	Banana! What letter does banana start with?
+word_cat	Cat! What letter does cat start with?
+word_dog	Dog! What letter does dog start with?
+word_elephant	Elephant! What letter does elephant start with?
+word_fish	Fish! What letter does fish start with?
+word_grapes	Grapes! What letter does grapes start with?
+word_horse	Horse! What letter does horse start with?
+word_ice_cream	Ice cream! What letter does ice cream start with?
+word_jellyfish	Jellyfish! What letter does jellyfish start with?
+word_kite	Kite! What letter does kite start with?
+word_lion	Lion! What letter does lion start with?
+word_monkey	Monkey! What letter does monkey start with?
+word_nose	Nose! What letter does nose start with?
+word_orange	Orange! What letter does orange start with?
+word_pig	Pig! What letter does pig start with?
+word_queen	Queen! What letter does queen start with?
+word_rainbow	Rainbow! What letter does rainbow start with?
+word_sun	Sun! What letter does sun start with?
+word_turtle	Turtle! What letter does turtle start with?
+word_umbrella	Umbrella! What letter does umbrella start with?
+word_violin	Violin! What letter does violin start with?
+word_watermelon	Watermelon! What letter does watermelon start with?
+word_x_ray	X-ray! What letter does x-ray start with?
+word_yo_yo	Yo-yo! What letter does yo-yo start with?
+word_zebra	Zebra! What letter does zebra start with?
+is_for_apple	{A} is for apple!
+is_for_banana	{B} is for banana!
+is_for_cat	{C} is for cat!
+is_for_dog	{D} is for dog!
+is_for_elephant	{E} is for elephant!
+is_for_fish	{F} is for fish!
+is_for_grapes	{G} is for grapes!
+is_for_horse	{H} is for horse!
+is_for_ice_cream	{I} is for ice cream!
+is_for_jellyfish	{J} is for jellyfish!
+is_for_kite	{K} is for kite!
+is_for_lion	{L} is for lion!
+is_for_monkey	{M} is for monkey!
+is_for_nose	{N} is for nose!
+is_for_orange	{O} is for orange!
+is_for_pig	{P} is for pig!
+is_for_queen	{Q} is for queen!
+is_for_rainbow	{R} is for rainbow!
+is_for_sun	{S} is for sun!
+is_for_turtle	{T} is for turtle!
+is_for_umbrella	{U} is for umbrella!
+is_for_violin	{V} is for violin!
+is_for_watermelon	{W} is for watermelon!
+is_for_x_ray	{X} is for x-ray!
+is_for_yo_yo	{Y} is for yo-yo!
+is_for_zebra	{Z} is for zebra!
 praise_great_job	Great job!
 praise_you_found_it	You found it!
 praise_awesome	Awesome!
