@@ -1,4 +1,4 @@
-# Pictures mode: drawable name (res/drawable-nodpi/<name>.png) TAB path in github.com/microsoft/fluentui-emoji. Names must match Word.picture. Optional third column x-ray: redraw with tools/x-ray-film.sh.
+# Pictures mode: drawable name (res/drawable-nodpi/<name>.png) TAB path in github.com/microsoft/fluentui-emoji. Names must match Word.picture. Optional third column <art>: redraw from tools/art/<art>.svg.
 picture_apple	assets/Red apple/3D/red_apple_3d.png
 picture_banana	assets/Banana/3D/banana_3d.png
 picture_cat	assets/Cat/3D/cat_3d.png
