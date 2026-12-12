@@ -1,6 +1,8 @@
-package app.abckeys.game
+package app.abckeys
 
 import android.view.KeyEvent
+import app.abckeys.game.GameEvent
+import app.abckeys.game.Letter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

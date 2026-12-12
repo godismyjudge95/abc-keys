@@ -23,7 +23,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-enum class Shape { Ribbon, Dot, Star }
+private enum class ParticleShape { Ribbon, Dot, Star }
 
 private class Particle(
     var x: Float,
@@ -34,7 +34,7 @@ private class Particle(
     val spin: Float,
     val size: Float,
     val color: Color,
-    val shape: Shape,
+    val shape: ParticleShape,
     val life: Float,
     val gravity: Float,
     val drag: Float,
@@ -59,7 +59,7 @@ class ParticleField(private val random: Random = Random.Default) {
                 vx = random.range(-60f, 60f), vy = random.range(120f, 320f),
                 angle = random.range(0f, 360f), spin = random.range(-400f, 400f),
                 size = random.range(14f, 26f), color = Palette.confetti.random(random),
-                shape = if (random.nextInt(4) == 0) Shape.Star else Shape.Ribbon,
+                shape = if (random.nextInt(4) == 0) ParticleShape.Star else ParticleShape.Ribbon,
                 life = 3.6f, gravity = 260f, drag = 0.4f,
             )
         }
@@ -76,7 +76,7 @@ class ParticleField(private val random: Random = Random.Default) {
                 angle = random.range(0f, 360f), spin = random.range(-300f, 300f),
                 size = random.range(16f, 30f),
                 color = if (i % 3 == 0) Palette.star else Color.White,
-                shape = if (i % 2 == 0) Shape.Star else Shape.Dot,
+                shape = if (i % 2 == 0) ParticleShape.Star else ParticleShape.Dot,
                 life = 0.8f, gravity = 200f, drag = 3.5f,
             )
         }
@@ -90,7 +90,7 @@ class ParticleField(private val random: Random = Random.Default) {
             x = origin.x, y = origin.y, vx = cos(a) * speed, vy = sin(a) * speed,
             angle = random.range(0f, 360f), spin = random.range(-600f, 600f),
             size = random.range(14f, 26f), color = Palette.confetti.random(random),
-            shape = if (random.nextInt(5) == 0) Shape.Dot else Shape.Ribbon,
+            shape = if (random.nextInt(5) == 0) ParticleShape.Dot else ParticleShape.Ribbon,
             life = 3.4f, gravity = 900f, drag = 1.2f,
         )
     }
@@ -119,7 +119,7 @@ class ParticleField(private val random: Random = Random.Default) {
             translate(p.x, p.y) {
                 rotate(p.angle, pivot = Offset.Zero) {
                     when (p.shape) {
-                        Shape.Ribbon -> {
+                        ParticleShape.Ribbon -> {
                             val flutter = abs(cos(p.angle * 0.05f)).coerceAtLeast(0.2f)
                             drawRect(
                                 p.color.copy(alpha = fade),
@@ -127,8 +127,8 @@ class ParticleField(private val random: Random = Random.Default) {
                                 size = Size(p.size, p.size * flutter / 2),
                             )
                         }
-                        Shape.Dot -> drawCircle(p.color.copy(alpha = fade), radius = p.size / 3, center = Offset.Zero)
-                        Shape.Star -> scale(p.size / 2, pivot = Offset.Zero) {
+                        ParticleShape.Dot -> drawCircle(p.color.copy(alpha = fade), radius = p.size / 3, center = Offset.Zero)
+                        ParticleShape.Star -> scale(p.size / 2, pivot = Offset.Zero) {
                             drawPath(unitStar, p.color.copy(alpha = fade))
                         }
                     }

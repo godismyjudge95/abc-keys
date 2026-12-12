@@ -43,7 +43,6 @@ sealed interface GameEvent {
     data object Repeat : GameEvent
     data object CelebrationFinished : GameEvent
 
-    /** The sound channel started [clip]. */
     data class ClipStarted(val clip: Clip) : GameEvent
 }
 

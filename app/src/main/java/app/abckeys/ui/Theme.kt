@@ -12,7 +12,6 @@ import app.abckeys.game.Mode
 
 @OptIn(ExperimentalTextApi::class)
 val Fredoka = FontFamily(
-    Font(R.font.fredoka, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
     Font(R.font.fredoka, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
 )
 
