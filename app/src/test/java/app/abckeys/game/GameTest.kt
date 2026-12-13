@@ -23,6 +23,12 @@ class GameTest {
 
     private fun GameState.otherThanTarget(): Char = if (findIt.target == letter('A')) 'B' else 'A'
 
+    private fun assertWrongPressPlays(t: Transition, pressed: Char, prompt: Clip) {
+        val played = t.played()
+        assertTrue("$played", played.getOrNull(2) is Clip.Retry)
+        assertEquals(listOf(Clip.Name(letter(pressed)), Clip.Tone.Boop, played[2], prompt), played)
+    }
+
     @Test
     fun `explore says and shows the pressed letter`() {
         val t = start(Mode.Explore).press('K')
@@ -95,7 +101,7 @@ class GameTest {
     }
 
     @Test
-    fun `find it wrong press keeps stars, says the letter, and asks again`() {
+    fun `find it wrong press keeps stars, says the letter, says try again, and asks again`() {
         var state = start(Mode.FindIt)
         state = state.press(state.findIt.target.char).state
         val target = state.findIt.target
@@ -107,7 +113,7 @@ class GameTest {
         assertEquals(target, t.state.findIt.target)
         assertEquals(1, t.state.findIt.misses)
         assertEquals(letter(wrong), t.state.shown)
-        assertEquals(listOf(Clip.Name(letter(wrong)), Clip.Tone.Boop, Clip.Find(target)), t.played())
+        assertWrongPressPlays(t, wrong, Clip.Find(target))
         assertTrue(Effect.React(Reaction.Wrong) in t.effects)
     }
 
@@ -138,7 +144,7 @@ class GameTest {
         val t = state.press('M')
 
         assertEquals(letter('B'), (t.state.round as Round.AbcOrder).next)
-        assertEquals(listOf(Clip.Name(letter('M')), Clip.Tone.Boop, Clip.Find(letter('B'))), t.played())
+        assertWrongPressPlays(t, 'M', Clip.Find(letter('B')))
         assertTrue(Effect.React(Reaction.Wrong) in t.effects)
     }
 
@@ -214,9 +220,25 @@ class GameTest {
         val afterName = pressed.on(GameEvent.ClipStarted(Clip.Name(letter(wrong)))).state
         assertEquals(letter(wrong), afterName.shown)
 
-        val prompted = afterName.on(GameEvent.ClipStarted(Clip.Find(state.findIt.target))).state
+        val afterRetry = afterName.on(GameEvent.ClipStarted(Clip.Retry.Oops)).state
+        assertEquals(letter(wrong), afterRetry.shown)
+
+        val prompted = afterRetry.on(GameEvent.ClipStarted(Clip.Find(state.findIt.target))).state
         assertEquals(null, prompted.shown)
         assertEquals(null, prompted.round.hint)
+    }
+
+    @Test
+    fun `wrong presses pick each try again phrase over time`() {
+        var state = start(Mode.FindIt)
+        val wrong = state.otherThanTarget()
+        val retries = (1..40).map {
+            val t = state.press(wrong)
+            state = t.state
+            t.played()[2]
+        }
+
+        assertEquals(Clip.Retry.entries.toSet(), retries.toSet())
     }
 
     @Test
@@ -292,7 +314,7 @@ class GameTest {
     }
 
     @Test
-    fun `pictures wrong press says the pressed letter and asks about the same picture again`() {
+    fun `pictures wrong press says the pressed letter, says try again, and asks about the same picture again`() {
         val state = start(Mode.Picture)
         val target = state.findIt.target
         val wrong = state.otherThanTarget()
@@ -301,7 +323,7 @@ class GameTest {
 
         assertEquals(letter(wrong), t.state.shown)
         assertEquals(target.word, t.state.pictured)
-        assertEquals(listOf(Clip.Name(letter(wrong)), Clip.Tone.Boop, Clip.AskWord(target.word)), t.played())
+        assertWrongPressPlays(t, wrong, Clip.AskWord(target.word))
         assertTrue(Effect.React(Reaction.Wrong) in t.effects)
 
         val prompted = t.state.on(GameEvent.ClipStarted(Clip.AskWord(target.word))).state

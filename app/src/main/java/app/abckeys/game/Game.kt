@@ -169,13 +169,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
                 )
             }
         } else {
-            Transition(
-                GameState(round.copy(misses = round.misses + 1), shown = letter),
-                listOf(
-                    play(Clip.Name(letter), Clip.Tone.Boop, round.cue.prompt(round.target)),
-                    Effect.React(Reaction.Wrong),
-                ),
-            )
+            miss(round.copy(misses = round.misses + 1), letter, random)
         }
 
     is Round.AbcOrder -> {
@@ -189,13 +183,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
                 Transition(next, listOf(play(Clip.Name(letter), Clip.Tone.Chime), Effect.React(Reaction.Correct)))
             }
         } else {
-            Transition(
-                GameState(round.copy(misses = round.misses + 1), shown = letter),
-                listOf(
-                    play(Clip.Name(letter), Clip.Tone.Boop, Clip.Find(expected)),
-                    Effect.React(Reaction.Wrong),
-                ),
-            )
+            miss(round.copy(misses = round.misses + 1), letter, random)
         }
     }
 }
@@ -206,6 +194,14 @@ private fun party(state: GameState, answer: Clip, reaction: Reaction) = Transiti
         play(answer, Clip.Tone.Fanfare, Clip.Line.YouDidIt),
         Effect.React(reaction),
         Effect.Celebrate,
+    ),
+)
+
+private fun miss(round: Round, pressed: Letter, random: Random) = Transition(
+    GameState(round, shown = pressed),
+    listOf(
+        Effect.Play(listOf(Clip.Name(pressed), Clip.Tone.Boop, Clip.Retry.entries.random(random)) + prompt(round)),
+        Effect.React(Reaction.Wrong),
     ),
 )
 
