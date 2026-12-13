@@ -82,6 +82,13 @@ sealed interface GameEvent {
     data class LetterPressed(val letter: Letter) : GameEvent
     data class ModeChosen(val mode: Mode) : GameEvent
     data object Repeat : GameEvent
+
+    /**
+     * The app is back on screen after it was stopped, which cut off every clip. Only a round's prompt is said again.
+     * The start screen, a party, the play-again question and Play, which has no prompt, stay silent.
+     */
+    data object Resumed : GameEvent
+
     data object CelebrationFinished : GameEvent
 
     /** The play-again button. While [Phase.AskingToPlayAgain], a letter, Space or Enter does the same. */
@@ -133,6 +140,11 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
             Transition(state, listOfNotNull(playPrompt(state.round) ?: state.shown?.let { play(Clip.Name(it)) }))
         Phase.Celebrating -> Transition(state)
         Phase.AskingToPlayAgain -> playAgain(state, random)
+    }
+
+    GameEvent.Resumed -> when (state.phase) {
+        Phase.Playing -> Transition(state, listOfNotNull(playPrompt(state.round)))
+        is Phase.Welcome, Phase.Celebrating, Phase.AskingToPlayAgain -> Transition(state)
     }
 
     is GameEvent.LetterPressed -> when (state.phase) {

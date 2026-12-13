@@ -28,6 +28,17 @@ class MainActivity : ComponentActivity() {
         setContent { AbcKeysApp(game) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        game.onShown()
+    }
+
+    /** Screen off, Home and switching apps all stop the activity. */
+    override fun onStop() {
+        game.onHidden()
+        super.onStop()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars()

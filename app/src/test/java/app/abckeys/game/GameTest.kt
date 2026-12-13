@@ -485,6 +485,44 @@ class GameTest {
     }
 
     @Test
+    fun `coming back mid-round says the round's prompt again, as repeat does`() {
+        for (mode in listOf(Mode.FindIt, Mode.Picture, Mode.AbcOrder)) {
+            val state = start(mode)
+            val t = state.on(GameEvent.Resumed)
+
+            assertEquals(state, t.state)
+            assertEquals(state.on(GameEvent.Repeat).played(), t.played())
+            assertTrue("$mode", t.played().isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `coming back after a wrong press says the prompt, not the wrong letter`() {
+        val state = start(Mode.FindIt).let { it.press(it.otherThanTarget()).state }
+
+        assertEquals(listOf(Clip.Find(state.findIt.target)), state.on(GameEvent.Resumed).played())
+    }
+
+    @Test
+    fun `coming back to play mode stays silent, though repeat says the last letter`() {
+        val state = startScreen.press('M').state
+
+        assertEquals(Transition(state), state.on(GameEvent.Resumed))
+        assertEquals(listOf(Clip.Name(letter('M'))), state.on(GameEvent.Repeat).played())
+    }
+
+    @Test
+    fun `coming back to the start screen, a party or the play-again question stays silent`() {
+        var party = start(Mode.FindIt)
+        repeat(STARS_PER_PARTY) { party = party.press(party.findIt.target.char).state }
+        assertEquals(Phase.Celebrating, party.phase)
+
+        for (state in listOf(startScreen, party, askingToPlayAgain(Mode.FindIt))) {
+            assertEquals(Transition(state), state.on(GameEvent.Resumed))
+        }
+    }
+
+    @Test
     fun `pictures starts with the picture and its word, and hides the letter`() {
         val t = startScreen.on(GameEvent.ModeChosen(Mode.Picture))
         val target = t.state.findIt.target

@@ -48,6 +48,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         transition.effects.forEach(::run)
     }
 
+    /** The app left the screen. Nothing may sound until [onShown], even a party that ends meanwhile. */
+    fun onHidden() = sounds.mute()
+
+    fun onShown() {
+        sounds.unmute()
+        onEvent(GameEvent.Resumed)
+    }
+
     private fun run(effect: Effect) = when (effect) {
         is Effect.Play -> speech = sounds.play(effect.clips)
         is Effect.React -> _pulse.update { Pulse(effect.reaction, it.seq + 1) }
