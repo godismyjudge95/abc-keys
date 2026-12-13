@@ -26,6 +26,13 @@ class GameTest {
 
     private val GameState.findIt get() = round as Round.FindIt
 
+    private val GameState.sought: Letter
+        get() = when (val round = round) {
+            is Round.FindIt -> round.target
+            is Round.AbcOrder -> checkNotNull(round.next)
+            is Round.Explore -> error("Play has no letter to find")
+        }
+
     private fun askingToPlayAgain(mode: Mode): GameState {
         var state = start(mode)
         repeat(STARS_PER_PARTY) { state = state.answer(state.findIt.target.char) }
@@ -447,7 +454,7 @@ class GameTest {
 
         val prompted = settled.on(GameEvent.ClipStarted(Clip.Find(state.findIt.target))).state
         assertEquals(null, prompted.shown)
-        assertEquals(null, prompted.round.hint)
+        assertEquals(null, prompted.round.hint?.revealed)
     }
 
     @Test
@@ -464,17 +471,16 @@ class GameTest {
     }
 
     @Test
-    fun `find it hints the target after three misses and resets the hint on a new target`() {
+    fun `find it glows the target's area, then its key, then shows the letter, and resets on a new target`() {
         var state = start(Mode.FindIt)
         val target = state.findIt.target
-        val wrong = state.otherThanTarget()
-        repeat(2) {
-            state = state.answer(wrong)
-            assertEquals(null, state.round.hint)
-        }
 
-        state = state.answer(wrong)
-        assertEquals(target, state.round.hint)
+        val hints = (1..3).map {
+            state = state.answer(state.otherThanTarget())
+            state.round.hint
+        }
+        assertEquals(listOf(Hint(target, Hint.Level.Area), Hint(target, Hint.Level.Key), Hint(target, Hint.Level.Letter)), hints)
+        assertEquals(target, state.round.hint?.revealed)
 
         state = state.answer(target.char)
         assertEquals(null, state.round.hint)
@@ -482,13 +488,23 @@ class GameTest {
     }
 
     @Test
-    fun `abc order hints the next letter after three misses and resets after it is found`() {
-        var state = start(Mode.AbcOrder).answer('A')
-        repeat(2) { state = state.answer('X') }
-        assertEquals(null, state.round.hint)
+    fun `the first two hints keep the letter hidden`() {
+        var state = start(Mode.FindIt)
+        repeat(2) {
+            state = state.answer(state.otherThanTarget())
+            assertEquals(null, state.round.hint?.revealed)
+        }
+    }
 
-        state = state.answer('X')
-        assertEquals(letter('B'), state.round.hint)
+    @Test
+    fun `abc order glows the next letter's area, then its key, then shows it, and resets after it is found`() {
+        var state = start(Mode.AbcOrder).answer('A')
+        val hints = (1..3).map {
+            state = state.answer('X')
+            state.round.hint
+        }
+        assertEquals(listOf(Hint.Level.Area, Hint.Level.Key, Hint.Level.Letter), hints.map { it?.level })
+        assertEquals(letter('B'), state.round.hint?.letter)
 
         state = state.answer('B')
         assertEquals(null, state.round.hint)
@@ -599,15 +615,15 @@ class GameTest {
     }
 
     @Test
-    fun `pictures hints the letter after three misses and resets on the next word`() {
+    fun `pictures steps up the hint on each miss and resets on the next word`() {
         var state = start(Mode.Picture)
         val target = state.findIt.target
         val wrong = state.otherThanTarget()
-        repeat(2) { state = state.answer(wrong) }
-        assertEquals(null, state.round.hint)
-
         state = state.answer(wrong)
-        assertEquals(target, state.round.hint)
+        assertEquals(Hint(target, Hint.Level.Area), state.round.hint)
+
+        repeat(2) { state = state.answer(wrong) }
+        assertEquals(Hint(target, Hint.Level.Letter), state.round.hint)
 
         state = state.answer(target.char)
         assertEquals(null, state.round.hint)
@@ -806,5 +822,106 @@ class GameTest {
 
         assertEquals(Phase.Celebrating, party.state.phase)
         assertTrue(Effect.Settle !in party.effects)
+    }
+
+    @Test
+    fun `a wait with no press glows the target's area, then its key, silently, in every mode with a prompt`() {
+        for (mode in listOf(Mode.FindIt, Mode.Picture, Mode.AbcOrder)) {
+            val state = start(mode)
+            val target = state.sought
+
+            val once = state.on(GameEvent.Idle)
+            val twice = once.state.on(GameEvent.Idle)
+
+            assertEquals("$mode", Hint(target, Hint.Level.Area), once.state.round.hint)
+            assertEquals("$mode", Hint(target, Hint.Level.Key), twice.state.round.hint)
+            assertEquals("$mode", emptyList<Clip>(), once.played() + twice.played())
+            assertEquals("$mode", Phase.Playing, twice.state.phase)
+        }
+    }
+
+    @Test
+    fun `waiting alone never shows the letter, but a miss after it does`() {
+        val waited = start(Mode.FindIt).on(GameEvent.Idle).state.on(GameEvent.Idle).state
+
+        val t = waited.on(GameEvent.Idle)
+        assertEquals(Transition(waited), t)
+
+        val missed = waited.answer(waited.otherThanTarget())
+        assertEquals(Hint(waited.findIt.target, Hint.Level.Letter), missed.round.hint)
+    }
+
+    @Test
+    fun `a miss after a wait steps the hint up from where the wait left it`() {
+        val waited = start(Mode.FindIt).on(GameEvent.Idle).state
+
+        val missed = waited.answer(waited.otherThanTarget())
+
+        assertEquals(Hint.Level.Key, missed.round.hint?.level)
+    }
+
+    @Test
+    fun `a hint from waiting resets on the next target`() {
+        val findIt = start(Mode.FindIt).on(GameEvent.Idle).state
+        val abc = start(Mode.AbcOrder).on(GameEvent.Idle).state
+
+        assertEquals(null, findIt.answer(findIt.findIt.target.char).round.hint)
+        assertEquals(null, abc.answer('A').round.hint)
+    }
+
+    @Test
+    fun `every prompt the child must answer starts the wait for a press`() {
+        val findIt = start(Mode.FindIt)
+        val prompts = listOf(
+            startScreen.on(GameEvent.ModeChosen(Mode.FindIt)),
+            startScreen.on(GameEvent.ModeChosen(Mode.Picture)),
+            startScreen.on(GameEvent.ModeChosen(Mode.AbcOrder)),
+            findIt.on(GameEvent.Repeat),
+            findIt.on(GameEvent.Resumed),
+            findIt.press(findIt.findIt.target.char).state.on(GameEvent.Settled),
+            findIt.press(findIt.otherThanTarget()).state.on(GameEvent.Repeat),
+            askingToPlayAgain(Mode.FindIt).on(GameEvent.PlayAgain),
+            findIt.on(GameEvent.Idle),
+        )
+
+        for (t in prompts) assertTrue("${t.effects}", Effect.WatchIdle in t.effects)
+    }
+
+    @Test
+    fun `play has no prompt, so it never waits for a press`() {
+        val t = startScreen.on(GameEvent.ModeChosen(Mode.Explore))
+
+        assertTrue(Effect.WatchIdle !in t.effects)
+        assertTrue(Effect.WatchIdle !in t.state.press('K').effects)
+    }
+
+    @Test
+    fun `a wait with no press does nothing outside a waiting prompt`() {
+        var celebrating = start(Mode.FindIt)
+        repeat(STARS_PER_PARTY) { celebrating = celebrating.answer(celebrating.findIt.target.char) }
+        val findIt = start(Mode.FindIt)
+        val states = listOf(
+            startScreen,
+            start(Mode.Explore).press('K').state,
+            findIt.press(findIt.otherThanTarget()).state,
+            findIt.press(findIt.findIt.target.char).state,
+            celebrating,
+            askingToPlayAgain(Mode.FindIt),
+        )
+
+        for (state in states) assertEquals(Transition(state), state.on(GameEvent.Idle))
+    }
+
+    @Test
+    fun `the party and the play-again question show no hint, even after misses`() {
+        var state = start(Mode.FindIt)
+        repeat(STARS_PER_PARTY - 1) { state = state.answer(state.findIt.target.char) }
+        repeat(2) { state = state.answer(state.otherThanTarget()) }
+
+        val party = state.press(state.findIt.target.char).state
+
+        assertEquals(Phase.Celebrating, party.phase)
+        assertEquals(null, party.round.hint)
+        assertEquals(null, party.on(GameEvent.CelebrationFinished).state.round.hint)
     }
 }

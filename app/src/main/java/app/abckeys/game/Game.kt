@@ -21,29 +21,43 @@ enum class Cue(val mode: Mode) {
     }
 }
 
-/** The letter the child must press is heard, never seen, until [hint] reveals it after a few misses. */
+/** Help to find [letter] on the keyboard. */
+data class Hint(val letter: Letter, val level: Level) {
+    /** Each level shows more than the one before it and keeps what that one showed. */
+    enum class Level { Area, Key, Letter }
+
+    /** The letter itself, once the hint shows it. */
+    val revealed: Letter? get() = letter.takeIf { level == Level.Letter }
+
+    companion object {
+        /** One level more for each miss or wait on [letter]. */
+        fun after(steps: Int, letter: Letter): Hint? = Level.entries.take(steps).lastOrNull()?.let { Hint(letter, it) }
+    }
+}
+
+/** The letter the child must press is heard, never seen. Each miss or long wait makes [hint] show more of where it is. */
 sealed interface Round {
     val mode: Mode
-    val hint: Letter?
+    val hint: Hint?
     val picture: Word? get() = null
 
     data class Explore(val presses: Int = 0) : Round {
         override val mode get() = Mode.Explore
-        override val hint: Letter? get() = null
+        override val hint: Hint? get() = null
     }
 
-    /** [misses] counts wrong presses on the current [target] only. */
-    data class FindIt(val cue: Cue, val target: Letter, val stars: Int = 0, val misses: Int = 0) : Round {
+    /** [misses] counts wrong presses and [waits] counts waits with no press, on the current [target] only. */
+    data class FindIt(val cue: Cue, val target: Letter, val stars: Int = 0, val misses: Int = 0, val waits: Int = 0) : Round {
         override val mode get() = cue.mode
-        override val hint get() = target.takeIf { misses >= MISSES_BEFORE_HINT }
+        override val hint get() = Hint.after(misses + waits, target)
         override val picture get() = target.word.takeIf { cue == Cue.Picture }
     }
 
-    /** [done] counts letters already pressed in order; 26 only while celebrating. [misses] counts wrong presses on [next]. */
-    data class AbcOrder(val done: Int = 0, val misses: Int = 0) : Round {
+    /** [done] counts letters already pressed in order; 26 only while celebrating. [misses] and [waits] count on [next]. */
+    data class AbcOrder(val done: Int = 0, val misses: Int = 0, val waits: Int = 0) : Round {
         override val mode get() = Mode.AbcOrder
         val next: Letter? get() = Letter.all.getOrNull(done)
-        override val hint get() = next?.takeIf { misses >= MISSES_BEFORE_HINT }
+        override val hint get() = next?.let { Hint.after(misses + waits, it) }
     }
 }
 
@@ -102,6 +116,9 @@ sealed interface GameEvent {
     /** The child stopped pressing for a moment and the answer is said. */
     data object Settled : GameEvent
 
+    /** The child pressed nothing for a while after a prompt. */
+    data object Idle : GameEvent
+
     /** The play-again button. While [Phase.AskingToPlayAgain], a letter, Space or Enter does the same. */
     data object PlayAgain : GameEvent
 
@@ -122,13 +139,15 @@ sealed interface Effect {
 
     /** Starts the quiet wait again from now. It must end with [GameEvent.Settled]. */
     data object Settle : Effect
+
+    /** Starts the wait for a press again from the end of the current clips. With no press it ends with [GameEvent.Idle]. */
+    data object WatchIdle : Effect
 }
 
 data class Transition(val state: GameState, val effects: List<Effect> = emptyList())
 
 const val EXPLORE_PRESSES_PER_PARTY = 15
 const val STARS_PER_PARTY = 5
-const val MISSES_BEFORE_HINT = 3
 
 /** The start screen. Its round is the Play round that a letter press continues. */
 fun welcome(hello: Clip.Hello) = GameState(Round.Explore(), Phrases(), phase = Phase.Welcome(hello))
@@ -139,7 +158,7 @@ fun nextHello(last: Clip.Hello?, random: Random): Clip.Hello = Clip.Hello.entrie
 fun reduce(state: GameState, event: GameEvent, random: Random): Transition = when (event) {
     is GameEvent.ModeChosen -> {
         val round = start(event.mode, random)
-        Transition(GameState(round, state.phrases), listOf(Effect.Play(listOf(Clip.Intro(event.mode)) + prompt(round))))
+        Transition(GameState(round, state.phrases), ask(round, before = listOf(Clip.Intro(event.mode))))
     }
 
     GameEvent.CelebrationFinished -> when {
@@ -151,7 +170,7 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
     GameEvent.Repeat -> when (val phase = state.phase) {
         is Phase.Welcome -> Transition(state, listOf(play(phase.hello)))
         Phase.Playing ->
-            Transition(state, listOfNotNull(playPrompt(state.round) ?: state.shown?.let { play(Clip.Name(it)) }))
+            Transition(state, ask(state.round).ifEmpty { listOfNotNull(state.shown?.let { play(Clip.Name(it)) }) })
         Phase.Settling -> prompted(state)
         Phase.Celebrating -> Transition(state)
         Phase.AskingToPlayAgain -> playAgain(state, random)
@@ -177,6 +196,15 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
 
     GameEvent.Settled -> if (state.phase == Phase.Settling) prompted(state) else Transition(state)
 
+    GameEvent.Idle -> {
+        val waited = waited(state.round)
+        if (state.phase == Phase.Playing && waited != null) {
+            Transition(state.copy(round = waited), listOf(Effect.WatchIdle))
+        } else {
+            Transition(state)
+        }
+    }
+
     GameEvent.PlayAgain ->
         if (state.phase == Phase.AskingToPlayAgain) playAgain(state, random) else Transition(state)
 
@@ -198,7 +226,7 @@ private fun playAgain(state: GameState, random: Random): Transition {
     val round = afterParty(state.round, random)
     return Transition(
         GameState(round, state.phrases),
-        listOf(Effect.Play(listOf(Clip.Start.entries.random(random)) + prompt(round)), Effect.React(Reaction.Start)),
+        ask(round, before = listOf(Clip.Start.entries.random(random))) + Effect.React(Reaction.Start),
     )
 }
 
@@ -214,7 +242,23 @@ private fun prompt(round: Round): List<Clip> = when (round) {
     is Round.AbcOrder -> listOfNotNull(round.next?.let(Clip::Find))
 }
 
-private fun playPrompt(round: Round): Effect? = prompt(round).takeIf { it.isNotEmpty() }?.let(Effect::Play)
+/** Plays [before], then the round's prompt, and waits for the child to answer it. Play has no prompt to wait on. */
+private fun ask(round: Round, before: List<Clip> = emptyList()): List<Effect> {
+    val prompt = prompt(round)
+    val play = (before + prompt).takeIf { it.isNotEmpty() }?.let(Effect::Play)
+    return listOfNotNull(play, Effect.WatchIdle.takeIf { prompt.isNotEmpty() })
+}
+
+/** The round after a wait with no press, or null when the wait adds no help: in Play, or once the key glows. */
+private fun waited(round: Round): Round? {
+    val level = round.hint?.level
+    if (level != null && level >= Hint.Level.Key) return null
+    return when (round) {
+        is Round.Explore -> null
+        is Round.FindIt -> round.copy(waits = round.waits + 1)
+        is Round.AbcOrder -> round.copy(waits = round.waits + 1)
+    }
+}
 
 /** Says the answer and waits for the child to stop pressing before the next prompt. */
 private fun answered(state: GameState, answer: List<Clip>, reaction: Reaction) = Transition(
@@ -229,8 +273,7 @@ private fun heardAnswer(round: Round): Letter? = when (round) {
     is Round.AbcOrder -> round.next
 }
 
-private fun prompted(state: GameState) =
-    Transition(state.copy(phase = Phase.Playing), listOfNotNull(playPrompt(state.round)))
+private fun prompted(state: GameState) = Transition(state.copy(phase = Phase.Playing), ask(state.round))
 
 private fun press(state: GameState, letter: Letter, random: Random): Transition = when (val round = state.round) {
     is Round.Explore -> {
@@ -248,7 +291,8 @@ private fun press(state: GameState, letter: Letter, random: Random): Transition 
             val stars = round.stars + 1
             val answer = round.cue.answer(letter)
             if (stars == STARS_PER_PARTY) {
-                party(GameState(round.copy(stars = stars), state.phrases, shown = letter), answer, Reaction.Correct, random)
+                val found = Round.FindIt(round.cue, round.target, stars)
+                party(GameState(found, state.phrases, shown = letter), answer, Reaction.Correct, random)
             } else {
                 val next = Round.FindIt(round.cue, pickTarget(except = letter, random), stars)
                 val (praise, bag) = state.phrases.praise.draw(random)
