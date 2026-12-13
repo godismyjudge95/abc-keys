@@ -61,7 +61,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() = sounds.release()
 
     companion object {
-        /** The shortest party. It lasts longer when its clips do, so the next prompt never cuts off "You did it!". */
+        /** The shortest party. It lasts longer when its clips do, so the play-again question never cuts off the party line. */
         const val CELEBRATION_MS = 4000L
     }
 }

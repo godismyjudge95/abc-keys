@@ -21,6 +21,14 @@ class GameTest {
 
     private val GameState.findIt get() = round as Round.FindIt
 
+    private fun askingToPlayAgain(mode: Mode): GameState {
+        var state = start(mode)
+        repeat(STARS_PER_PARTY) { state = state.press(state.findIt.target.char).state }
+        return state.on(GameEvent.CelebrationFinished).state
+    }
+
+    private fun GameState.playAgain() = on(GameEvent.CelebrationFinished).state.on(GameEvent.PlayAgain).state
+
     private fun GameState.otherThanTarget(): Char = if (findIt.target == letter('A')) 'B' else 'A'
 
     private fun assertWrongPressPlays(t: Transition, pressed: Char, prompt: Clip) {
@@ -51,7 +59,12 @@ class GameTest {
 
         assertEquals(Phase.Celebrating, t.state.phase)
         assertTrue(Effect.Celebrate in t.effects)
-        assertTrue(Clip.Party.YouDidIt in t.played())
+        assertTrue(t.played().any { it is Clip.Party })
+
+        val after = t.state.on(GameEvent.CelebrationFinished)
+
+        assertEquals(Phase.Playing, after.state.phase)
+        assertEquals(emptyList<Clip>(), after.played())
     }
 
     @Test
@@ -81,7 +94,7 @@ class GameTest {
     }
 
     @Test
-    fun `find it fifth correct press celebrates then starts a fresh round`() {
+    fun `find it fifth correct press celebrates, then asks to play again with the stars still shown`() {
         var state = start(Mode.FindIt)
         repeat(4) { state = state.press(state.findIt.target.char).state }
         val lastTarget = state.findIt.target
@@ -94,10 +107,112 @@ class GameTest {
 
         val after = party.state.on(GameEvent.CelebrationFinished)
 
-        assertEquals(Phase.Playing, after.state.phase)
-        assertEquals(0, after.state.findIt.stars)
-        assertNotEquals(lastTarget, after.state.findIt.target)
-        assertEquals(listOf(Clip.Find(after.state.findIt.target)), after.played())
+        assertEquals(Phase.AskingToPlayAgain, after.state.phase)
+        assertEquals(5, after.state.findIt.stars)
+        val played = after.played()
+        assertEquals(1, played.size)
+        assertTrue("$played", played[0] is Clip.Again)
+    }
+
+    @Test
+    fun `while asking to play again, a letter starts a new round and is not an answer`() {
+        val asking = askingToPlayAgain(Mode.FindIt)
+        val lastTarget = asking.findIt.target
+
+        for (c in 'A'..'Z') {
+            val t = asking.press(c)
+
+            assertEquals(Phase.Playing, t.state.phase)
+            assertEquals(0, t.state.findIt.stars)
+            assertEquals(0, t.state.findIt.misses)
+            assertEquals(null, t.state.shown)
+            assertNotEquals(lastTarget, t.state.findIt.target)
+            val played = t.played()
+            assertTrue("$played", played[0] is Clip.Start)
+            assertEquals(listOf(played[0], Clip.Find(t.state.findIt.target)), played)
+            assertEquals(emptyList<Effect>(), t.effects.filterIsInstance<Effect.React>())
+        }
+    }
+
+    @Test
+    fun `while asking to play again, space, enter and the button start a new round`() {
+        val asking = askingToPlayAgain(Mode.Picture)
+
+        for (event in listOf(GameEvent.Repeat, GameEvent.PlayAgain)) {
+            val t = asking.on(event)
+
+            assertEquals(Phase.Playing, t.state.phase)
+            assertEquals(0, t.state.findIt.stars)
+            assertEquals(t.state.findIt.target.word, t.state.pictured)
+            val played = t.played()
+            assertTrue("$played", played[0] is Clip.Start)
+            assertEquals(listOf(played[0], Clip.AskWord(t.state.findIt.target.word)), played)
+        }
+    }
+
+    @Test
+    fun `the play again button does nothing while playing or celebrating`() {
+        val playing = start(Mode.FindIt)
+        var celebrating = playing
+        repeat(5) { celebrating = celebrating.press(celebrating.findIt.target.char).state }
+
+        for (state in listOf(playing, celebrating)) {
+            assertEquals(Transition(state), state.on(GameEvent.PlayAgain))
+        }
+    }
+
+    @Test
+    fun `play again asks with every question and starts with every start phrase over time`() {
+        val asked = mutableSetOf<Clip>()
+        val started = mutableSetOf<Clip>()
+        var state = askingToPlayAgain(Mode.FindIt)
+        repeat(40) {
+            val t = state.on(GameEvent.PlayAgain)
+            started += t.played()[0]
+            state = t.state
+            repeat(5) { state = state.press(state.findIt.target.char).state }
+            val ask = state.on(GameEvent.CelebrationFinished)
+            asked += ask.played()
+            state = ask.state
+        }
+
+        assertEquals(Clip.Again.entries.toSet(), asked)
+        assertEquals(Clip.Start.entries.toSet(), started)
+    }
+
+    @Test
+    fun `praise says all thirteen phrases before any repeats, and never one twice in a row`() {
+        var state = start(Mode.FindIt)
+        val praises = mutableListOf<Clip>()
+        while (praises.size < 13 * 6) {
+            val t = state.press(state.findIt.target.char)
+            t.played().filterIsInstance<Clip.Praise>().let(praises::addAll)
+            state = t.state
+            if (state.phase == Phase.Celebrating) state = state.playAgain()
+        }
+
+        assertEquals(13, Clip.Praise.entries.size)
+        praises.chunked(13).forEach { assertEquals(Clip.Praise.entries.toSet(), it.toSet()) }
+        praises.zipWithNext().forEach { (a, b) -> assertNotEquals(a, b) }
+    }
+
+    @Test
+    fun `party lines say all four before any repeats, and never one twice in a row, across modes`() {
+        var state = start(Mode.FindIt)
+        val lines = mutableListOf<Clip>()
+        repeat(4 * 6) { i ->
+            if (i % 3 == 0) state = state.on(GameEvent.ModeChosen(if (i % 2 == 0) Mode.Picture else Mode.FindIt)).state
+            repeat(5) {
+                val t = state.press(state.findIt.target.char)
+                lines += t.played().filterIsInstance<Clip.Party>()
+                state = t.state
+            }
+            state = state.playAgain()
+        }
+
+        assertEquals(4, Clip.Party.entries.size)
+        lines.chunked(4).forEach { assertEquals(Clip.Party.entries.toSet(), it.toSet()) }
+        lines.zipWithNext().forEach { (a, b) -> assertNotEquals(a, b) }
     }
 
     @Test
@@ -131,10 +246,13 @@ class GameTest {
         assertEquals(Phase.Celebrating, party.state.phase)
         assertEquals(26, (party.state.round as Round.AbcOrder).done)
 
-        val after = party.state.on(GameEvent.CelebrationFinished)
+        val asking = party.state.on(GameEvent.CelebrationFinished).state
+        assertEquals(Phase.AskingToPlayAgain, asking.phase)
 
-        assertEquals(letter('A'), (after.state.round as Round.AbcOrder).next)
-        assertEquals(listOf(Clip.Find(letter('A'))), after.played())
+        val again = asking.press('Q')
+
+        assertEquals(letter('A'), (again.state.round as Round.AbcOrder).next)
+        assertEquals(listOf(Clip.Find(letter('A'))), again.played().drop(1))
     }
 
     @Test
@@ -167,7 +285,9 @@ class GameTest {
 
         val t = state.on(GameEvent.ModeChosen(Mode.Explore))
 
-        assertEquals(GameState(Round.Explore()), t.state)
+        assertEquals(Round.Explore(), t.state.round)
+        assertEquals(Phase.Playing, t.state.phase)
+        assertEquals(null, t.state.shown)
         assertEquals(listOf(Clip.Intro(Mode.Explore)), t.played())
     }
 
@@ -352,7 +472,7 @@ class GameTest {
         repeat(200) {
             val before = state.findIt.target
             state = state.press(before.char).state
-            if (state.phase == Phase.Celebrating) state = state.on(GameEvent.CelebrationFinished).state
+            if (state.phase == Phase.Celebrating) state = state.playAgain()
             assertNotEquals(before, state.findIt.target)
         }
     }
@@ -367,15 +487,17 @@ class GameTest {
 
         assertEquals(Phase.Celebrating, party.state.phase)
         assertTrue(Effect.Celebrate in party.effects)
-        assertEquals(listOf(Clip.IsFor(last.word), Clip.Tone.Fanfare, Clip.Party.YouDidIt), party.played())
+        val played = party.played()
+        assertTrue("$played", played[2] is Clip.Party)
+        assertEquals(listOf(Clip.IsFor(last.word), Clip.Tone.Fanfare, played[2]), played)
         assertEquals(last.word, party.state.pictured)
 
-        val after = party.state.on(GameEvent.CelebrationFinished)
+        val after = party.state.on(GameEvent.CelebrationFinished).state.on(GameEvent.PlayAgain)
 
         assertEquals(Mode.Picture, after.state.round.mode)
         assertEquals(0, after.state.findIt.stars)
         assertNotEquals(last, after.state.findIt.target)
-        assertEquals(listOf(Clip.AskWord(after.state.findIt.target.word)), after.played())
+        assertEquals(listOf(Clip.AskWord(after.state.findIt.target.word)), after.played().drop(1))
     }
 
     @Test
