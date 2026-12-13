@@ -291,7 +291,10 @@ private fun LetterCard(state: GameState, pulse: Pulse, modifier: Modifier) {
     ) {
         val picture = state.pictured
         if (picture == null) {
-            CardLetter(state, 190.dp)
+            // The card gets shorter while the keyboard hint shows below it.
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CardLetter(state, min(190.dp, maxHeight * 0.75f))
+            }
         } else {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Picture(picture, Modifier.weight(1f).aspectRatio(1f))
