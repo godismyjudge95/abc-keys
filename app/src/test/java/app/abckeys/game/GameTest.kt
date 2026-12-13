@@ -297,12 +297,12 @@ class GameTest {
     }
 
     @Test
-    fun `abc order says each correct letter, chimes, and asks for the next letter once the child is quiet`() {
+    fun `abc order says what each letter is for, chimes, and asks for the next one once the child is quiet`() {
         var state = start(Mode.AbcOrder)
         for (c in 'A'..'Y') {
             val t = state.press(c)
 
-            assertEquals("$c", listOf(Clip.Name(letter(c)), Clip.Tone.Chime), t.played())
+            assertEquals("$c", listOf(Clip.IsFor(letter(c).word), Clip.Tone.Chime), t.played())
             assertTrue("$c", Effect.React(Reaction.Correct) in t.effects)
             val settled = t.state.on(GameEvent.Settled)
             assertEquals("$c", listOf(Clip.Find(letter(c + 1))), settled.played())
@@ -311,15 +311,20 @@ class GameTest {
     }
 
     @Test
-    fun `abc order shows the found letter until the next prompt starts, then hides the next letter`() {
+    fun `abc order shows the found letter and its picture until the next prompt starts, then hides the next letter`() {
+        assertEquals(null, start(Mode.AbcOrder).pictured)
+
         val found = start(Mode.AbcOrder).press('A').state
         assertEquals(letter('A'), found.shown)
+        assertEquals(Word("apple"), found.pictured)
 
         val settled = found.on(GameEvent.ClipStarted(Clip.Tone.Chime)).state.on(GameEvent.Settled).state
         assertEquals(letter('A'), settled.shown)
+        assertEquals(Word("apple"), settled.pictured)
 
         val prompted = settled.on(GameEvent.ClipStarted(Clip.Find(letter('B')))).state
         assertEquals(null, prompted.shown)
+        assertEquals(null, prompted.pictured)
         assertEquals(null, prompted.round.hint)
     }
 
@@ -337,7 +342,8 @@ class GameTest {
         assertEquals(26, (party.state.round as Round.AbcOrder).done)
         val played = party.played()
         assertTrue("$played", played.getOrNull(2) is Clip.Party)
-        assertEquals(listOf(Clip.Name(letter('Z')), Clip.Tone.Fanfare, played[2]), played)
+        assertEquals(listOf(Clip.IsFor(Word("zebra")), Clip.Tone.Fanfare, played[2]), played)
+        assertEquals(Word("zebra"), party.state.pictured)
         assertTrue(Effect.Celebrate in party.effects)
 
         val asking = party.state.on(GameEvent.CelebrationFinished).state
@@ -356,6 +362,7 @@ class GameTest {
         val t = state.press('M')
 
         assertEquals(letter('B'), (t.state.round as Round.AbcOrder).next)
+        assertEquals(null, t.state.pictured)
         assertWrongPressPlays(t, 'M')
         assertEquals(listOf(Clip.Find(letter('B'))), t.state.on(GameEvent.Settled).played())
         assertTrue(Effect.React(Reaction.Wrong) in t.effects)

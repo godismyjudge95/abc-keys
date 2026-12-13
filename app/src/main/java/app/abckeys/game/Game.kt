@@ -74,8 +74,8 @@ data class Phrases(
 
 /**
  * [shown] is the last letter the child pressed, drawn big on the card until the next prompt starts.
- * [pictured] is the picture on the card. After a correct press the round already has its next word,
- * so the card keeps the found word's picture until the next prompt starts.
+ * [pictured] is the picture on the card. After a correct press in Pictures or A to Z it is the found letter's word,
+ * though the round has already moved on, until the next prompt starts.
  * [phrases] has no default, so no new state can forget which phrases were said.
  */
 data class GameState(
@@ -266,11 +266,12 @@ private fun press(state: GameState, letter: Letter, random: Random): Transition 
         val expected = checkNotNull(round.next) { "a finished AbcOrder round only exists after its party starts" }
         if (letter == expected) {
             val advanced = Round.AbcOrder(done = round.done + 1)
-            val next = GameState(advanced, state.phrases, shown = letter)
+            val next = GameState(advanced, state.phrases, shown = letter, pictured = letter.word)
+            val answer = Clip.IsFor(letter.word)
             if (advanced.next == null) {
-                party(next, Clip.Name(letter), Reaction.Correct, random)
+                party(next, answer, Reaction.Correct, random)
             } else {
-                answered(next, listOf(Clip.Name(letter), Clip.Tone.Chime), Reaction.Correct)
+                answered(next, listOf(answer, Clip.Tone.Chime), Reaction.Correct)
             }
         } else {
             miss(state, round.copy(misses = round.misses + 1), letter, random)
