@@ -90,12 +90,14 @@ import kotlinx.coroutines.delay
 fun AbcKeysApp(game: GameViewModel) {
     val state by game.state.collectAsStateWithLifecycle()
     val pulse by game.pulse.collectAsStateWithLifecycle()
-    GameScreen(
-        state,
-        pulse,
-        onModeChosen = { game.onEvent(GameEvent.ModeChosen(it)) },
-        onPlayAgain = { game.onEvent(GameEvent.PlayAgain) },
-    )
+    val onModeChosen = { mode: Mode -> game.onEvent(GameEvent.ModeChosen(mode)) }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Palette.skyTop, Palette.skyBottom)))) {
+        if (state.phase is Phase.Welcome) {
+            StartScreen(onModeChosen)
+        } else {
+            GameScreen(state, pulse, onModeChosen, onPlayAgain = { game.onEvent(GameEvent.PlayAgain) })
+        }
+    }
 }
 
 @Composable
@@ -123,11 +125,7 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit, onP
         mood = Mood.Idle
     }
 
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Palette.skyTop, Palette.skyBottom))),
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         LaunchedEffect(celebrating) { if (celebrating) field.confetti(width, height) }
@@ -149,7 +147,7 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit, onP
                     }
                     Creature(
                         when (state.phase) {
-                            Phase.Playing -> mood
+                            is Phase.Welcome, Phase.Playing -> mood
                             Phase.Celebrating -> Mood.Dance
                             Phase.AskingToPlayAgain -> Mood.Wave
                         },
@@ -195,33 +193,43 @@ private fun ModeRail(current: Mode, onModeChosen: (Mode) -> Unit, modifier: Modi
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (mode in Mode.entries) {
             val selected = mode == current
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .scale(if (selected) 1f else 0.9f)
-                    .shadow(if (selected) 6.dp else 2.dp, RoundedCornerShape(22.dp))
-                    .background(if (selected) mode.color else Color.White, RoundedCornerShape(22.dp))
-                    .border(3.dp, mode.color, RoundedCornerShape(22.dp))
-                    .focusProperties { canFocus = false }
-                    .clickable { onModeChosen(mode) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                val ink = if (selected) Color.White else mode.color
-                ModeIcon(mode, ink)
-                Label(mode.label, 13.dp, ink)
-            }
+            ModeButton(
+                mode,
+                filled = selected,
+                iconSize = 26.dp,
+                onClick = { onModeChosen(mode) },
+                Modifier.weight(1f).fillMaxWidth().scale(if (selected) 1f else 0.9f),
+            )
         }
     }
 }
 
+/** A mode's icon over its name. The name is for grown-ups; the icon is for the child. */
 @Composable
-private fun ModeIcon(mode: Mode, ink: Color) = when (mode) {
-    Mode.Explore -> Label("Aa", 26.dp, ink)
-    Mode.FindIt -> Label("?", 26.dp, ink)
-    Mode.AbcOrder -> Label("ABC", 26.dp, ink)
-    Mode.Picture -> Picture(Letter.all.first().word, Modifier.size(30.dp))
+internal fun ModeButton(mode: Mode, filled: Boolean, iconSize: Dp, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(iconSize * 0.85f)
+    Column(
+        modifier
+            .shadow(if (filled) 6.dp else 2.dp, shape)
+            .background(if (filled) mode.color else Color.White, shape)
+            .border(3.dp, mode.color, shape)
+            .focusProperties { canFocus = false }
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        val ink = if (filled) Color.White else mode.color
+        ModeIcon(mode, ink, iconSize)
+        Label(mode.label, iconSize / 2, ink)
+    }
+}
+
+@Composable
+private fun ModeIcon(mode: Mode, ink: Color, size: Dp) = when (mode) {
+    Mode.Explore -> Label("Aa", size, ink)
+    Mode.FindIt -> Label("?", size, ink)
+    Mode.AbcOrder -> Label("ABC", size, ink)
+    Mode.Picture -> Picture(Letter.all.first().word, Modifier.size(size * 1.15f))
 }
 
 private val Mode.label get() = when (this) {

@@ -11,13 +11,15 @@ class GameTest {
 
     private fun letter(c: Char) = Letter.all[c - 'A']
 
+    private val startScreen = welcome(Clip.Hello.ChooseAGame)
+
     private fun GameState.on(event: GameEvent) = reduce(this, event, random)
 
     private fun GameState.press(c: Char) = on(GameEvent.LetterPressed(letter(c)))
 
     private fun Transition.played(): List<Clip> = effects.filterIsInstance<Effect.Play>().flatMap { it.clips }
 
-    private fun start(mode: Mode) = initialState.on(GameEvent.ModeChosen(mode)).state
+    private fun start(mode: Mode) = startScreen.on(GameEvent.ModeChosen(mode)).state
 
     private val GameState.findIt get() = round as Round.FindIt
 
@@ -35,6 +37,51 @@ class GameTest {
         val played = t.played()
         assertTrue("$played", played.getOrNull(2) is Clip.Retry)
         assertEquals(listOf(Clip.Name(letter(pressed)), Clip.Tone.Boop, played[2], prompt), played)
+    }
+
+    @Test
+    fun `the start screen says its greeting again on space or enter`() {
+        val t = startScreen.on(GameEvent.Repeat)
+
+        assertEquals(startScreen, t.state)
+        assertEquals(listOf(Clip.Hello.ChooseAGame), t.played())
+    }
+
+    @Test
+    fun `a letter on the start screen starts Play and says only that letter`() {
+        val t = startScreen.press('M')
+
+        assertEquals(Phase.Playing, t.state.phase)
+        assertEquals(Round.Explore(presses = 1), t.state.round)
+        assertEquals(letter('M'), t.state.shown)
+        assertEquals(listOf(Clip.Name(letter('M'))), t.played())
+    }
+
+    @Test
+    fun `a mode button on the start screen starts that mode with its intro`() {
+        for (mode in Mode.entries) {
+            val t = startScreen.on(GameEvent.ModeChosen(mode))
+
+            assertEquals(Phase.Playing, t.state.phase)
+            assertEquals(mode, t.state.round.mode)
+            assertEquals(Clip.Intro(mode), t.played().first())
+        }
+    }
+
+    @Test
+    fun `the start screen ignores the play again button and a late celebration end`() {
+        for (event in listOf(GameEvent.PlayAgain, GameEvent.CelebrationFinished)) {
+            assertEquals(Transition(startScreen), startScreen.on(event))
+        }
+    }
+
+    @Test
+    fun `the next greeting is never the last one, and every greeting comes up`() {
+        for (last in Clip.Hello.entries + null) {
+            val greetings = (1..60).map { nextHello(last, random) }.toSet()
+
+            assertEquals(Clip.Hello.entries.toSet() - setOfNotNull(last), greetings)
+        }
     }
 
     @Test
@@ -69,7 +116,7 @@ class GameTest {
 
     @Test
     fun `find it starts by asking for the target`() {
-        val t = initialState.on(GameEvent.ModeChosen(Mode.FindIt))
+        val t = startScreen.on(GameEvent.ModeChosen(Mode.FindIt))
 
         assertEquals(listOf(Clip.Intro(Mode.FindIt), Clip.Find(t.state.findIt.target)), t.played())
     }
@@ -234,7 +281,7 @@ class GameTest {
 
     @Test
     fun `abc order starts by saying the goal, then asks for A`() {
-        val t = initialState.on(GameEvent.ModeChosen(Mode.AbcOrder))
+        val t = startScreen.on(GameEvent.ModeChosen(Mode.AbcOrder))
 
         assertEquals(listOf(Clip.Intro(Mode.AbcOrder), Clip.Find(letter('A'))), t.played())
         assertEquals(null, t.state.shown)
@@ -439,7 +486,7 @@ class GameTest {
 
     @Test
     fun `pictures starts with the picture and its word, and hides the letter`() {
-        val t = initialState.on(GameEvent.ModeChosen(Mode.Picture))
+        val t = startScreen.on(GameEvent.ModeChosen(Mode.Picture))
         val target = t.state.findIt.target
 
         assertEquals(target.word, t.state.pictured)

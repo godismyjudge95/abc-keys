@@ -47,8 +47,16 @@ sealed interface Round {
     }
 }
 
-/** A party ends in [AskingToPlayAgain], except in Explore, which has no round to win and goes back to [Playing]. */
-enum class Phase { Playing, Celebrating, AskingToPlayAgain }
+/**
+ * [Welcome] is the start screen. A party ends in [AskingToPlayAgain], except in Explore, which has no round to win and
+ * goes back to [Playing].
+ */
+sealed interface Phase {
+    data class Welcome(val hello: Clip.Hello) : Phase
+    data object Playing : Phase
+    data object Celebrating : Phase
+    data object AskingToPlayAgain : Phase
+}
 
 /** Phrase groups that should not repeat soon. They outlive rounds and modes. */
 data class Phrases(
@@ -101,7 +109,11 @@ const val EXPLORE_PRESSES_PER_PARTY = 15
 const val STARS_PER_PARTY = 5
 const val MISSES_BEFORE_HINT = 3
 
-val initialState = GameState(Round.Explore(), Phrases())
+/** The start screen. Its round is the Play round that a letter press continues. */
+fun welcome(hello: Clip.Hello) = GameState(Round.Explore(), Phrases(), phase = Phase.Welcome(hello))
+
+/** Any greeting but [last], so the app never greets the same way twice in a row, even across launches. */
+fun nextHello(last: Clip.Hello?, random: Random): Clip.Hello = Clip.Hello.entries.filter { it != last }.random(random)
 
 fun reduce(state: GameState, event: GameEvent, random: Random): Transition = when (event) {
     is GameEvent.ModeChosen -> {
@@ -115,7 +127,8 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
         else -> Transition(state.copy(phase = Phase.AskingToPlayAgain), listOf(play(Clip.Again.entries.random(random))))
     }
 
-    GameEvent.Repeat -> when (state.phase) {
+    GameEvent.Repeat -> when (val phase = state.phase) {
+        is Phase.Welcome -> Transition(state, listOf(play(phase.hello)))
         Phase.Playing ->
             Transition(state, listOfNotNull(playPrompt(state.round) ?: state.shown?.let { play(Clip.Name(it)) }))
         Phase.Celebrating -> Transition(state)
@@ -123,6 +136,7 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
     }
 
     is GameEvent.LetterPressed -> when (state.phase) {
+        is Phase.Welcome -> press(state.copy(phase = Phase.Playing), event.letter, random)
         Phase.Playing -> press(state, event.letter, random)
         Phase.Celebrating -> Transition(state)
         Phase.AskingToPlayAgain -> playAgain(state, random)
