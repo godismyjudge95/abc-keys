@@ -51,7 +51,7 @@ class GameTest {
 
         assertEquals(Phase.Celebrating, t.state.phase)
         assertTrue(Effect.Celebrate in t.effects)
-        assertTrue(Clip.Line.YouDidIt in t.played())
+        assertTrue(Clip.Party.YouDidIt in t.played())
     }
 
     @Test
@@ -367,7 +367,7 @@ class GameTest {
 
         assertEquals(Phase.Celebrating, party.state.phase)
         assertTrue(Effect.Celebrate in party.effects)
-        assertEquals(listOf(Clip.IsFor(last.word), Clip.Tone.Fanfare, Clip.Line.YouDidIt), party.played())
+        assertEquals(listOf(Clip.IsFor(last.word), Clip.Tone.Fanfare, Clip.Party.YouDidIt), party.played())
         assertEquals(last.word, party.state.pictured)
 
         val after = party.state.on(GameEvent.CelebrationFinished)

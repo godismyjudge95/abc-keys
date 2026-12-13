@@ -112,8 +112,26 @@ praise_you_found_it	You found it!
 praise_awesome	Awesome!
 praise_hooray	Hooray!
 praise_well_done	Well done!
+praise_yay	Yay!
+praise_you_got_it	You got it!
+praise_super	Super!
+praise_amazing	Amazing!
+praise_nice_one	Nice one!
+praise_thats_right	That's right!
+praise_good_thinking	Good thinking!
+praise_high_five	High five!
 retry_oops	Oops! Try again!
 retry_not_quite	Not quite! Try again!
 retry_uh_oh	Uh oh! Try again!
 retry_whoops	Whoops! Try again!
-line_you_did_it	You did it!
+party_you_did_it	You did it!
+party_five_stars	Five stars! You did it!
+party_woohoo	Woohoo!
+party_way_to_go	Way to go!
+again_do_you_want	Do you want to play again?
+again_want_to	Want to play again?
+again_should_we	Should we play again?
+again_ready_for_more	Ready for more?
+again_lets_play	Let's play again!
+start_here_we_go	Here we go!
+start_lets_go	Let's go!

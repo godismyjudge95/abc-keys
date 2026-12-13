@@ -11,12 +11,23 @@ sealed interface Clip {
     /** "A is for apple!" */
     data class IsFor(val word: Word) : Clip
 
-    enum class Praise : Clip { GreatJob, YouFoundIt, Awesome, Hooray, WellDone }
+    /** After a correct press that does not end the round. */
+    enum class Praise : Clip {
+        GreatJob, YouFoundIt, Awesome, Hooray, WellDone, Yay, YouGotIt, Super, Amazing, NiceOne, ThatsRight,
+        GoodThinking, HighFive,
+    }
 
     /** "Oops! Try again!" after a wrong press. */
     enum class Retry : Clip { Oops, NotQuite, UhOh, Whoops }
 
-    enum class Line : Clip { YouDidIt }
+    /** At the start of a party. */
+    enum class Party : Clip { YouDidIt, FiveStars, Woohoo, WayToGo }
+
+    /** "Do you want to play again?" after a party. */
+    enum class Again : Clip { DoYouWant, WantTo, ShouldWe, ReadyForMore, LetsPlay }
+
+    /** "Here we go!" before the first prompt of a new round. */
+    enum class Start : Clip { HereWeGo, LetsGo }
 
     enum class Tone : Clip { Chime, Boop, Fanfare }
 
@@ -27,7 +38,7 @@ sealed interface Clip {
                 Mode.entries.map(::Intro) +
                 Letter.all.map { AskWord(it.word) } +
                 Letter.all.map { IsFor(it.word) } +
-                Praise.entries + Retry.entries + Line.entries + Tone.entries
+                Praise.entries + Retry.entries + Party.entries + Again.entries + Start.entries + Tone.entries
     }
 }
 
@@ -41,7 +52,9 @@ val Clip.rawName: String
         is Clip.IsFor -> "is_for_${word.key}"
         is Clip.Praise -> "praise_${name.snake()}"
         is Clip.Retry -> "retry_${name.snake()}"
-        is Clip.Line -> "line_${name.snake()}"
+        is Clip.Party -> "party_${name.snake()}"
+        is Clip.Again -> "again_${name.snake()}"
+        is Clip.Start -> "start_${name.snake()}"
         is Clip.Tone -> "tone_${name.snake()}"
     }
 

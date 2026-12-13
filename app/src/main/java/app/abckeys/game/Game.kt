@@ -191,7 +191,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
 private fun party(state: GameState, answer: Clip, reaction: Reaction) = Transition(
     state.copy(phase = Phase.Celebrating),
     listOf(
-        play(answer, Clip.Tone.Fanfare, Clip.Line.YouDidIt),
+        play(answer, Clip.Tone.Fanfare, Clip.Party.YouDidIt),
         Effect.React(reaction),
         Effect.Celebrate,
     ),
