@@ -140,10 +140,14 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit, onP
                         .padding(end = OwlyWidth + 8.dp)
                         // Gone before Owly is halfway over it.
                         .graphicsLayer { alpha = (1f - 2f * party.value).coerceAtLeast(0f) }
-                    if (state.phase == Phase.AskingToPlayAgain) {
-                        PlayAgainButton(state.round.mode.color, onPlayAgain, cardSlot)
-                    } else {
-                        LetterCard(state, pulse, cardSlot.onGloballyPositioned { cardCenter = it.boundsInRoot().center })
+                    Column(cardSlot) {
+                        val card = Modifier.weight(1f).fillMaxWidth()
+                        if (state.phase == Phase.AskingToPlayAgain) {
+                            PlayAgainButton(state.round.mode.color, onPlayAgain, card)
+                        } else {
+                            LetterCard(state, pulse, card.onGloballyPositioned { cardCenter = it.boundsInRoot().center })
+                        }
+                        KeyHint(state.round.hint, Modifier.fillMaxWidth())
                     }
                     Creature(
                         when (state.phase) {
@@ -257,7 +261,7 @@ private fun Label(text: String, size: Dp, color: Color, modifier: Modifier = Mod
 }
 
 /**
- * The last pressed letter, or what the child is looking for: a "?", or the faint hint after a few misses.
+ * The last pressed letter, or what the child is looking for: a "?", or the faint letter once the hint shows it.
  * When the card has a picture, the letter sits next to it.
  */
 @Composable
@@ -358,7 +362,7 @@ private fun DrawScope.drawReplayArrow(color: Color) {
 @Composable
 private fun CardLetter(state: GameState, size: Dp) {
     val letter = state.shown
-    val hint = state.round.hint
+    val hint = state.round.hint?.revealed
     when {
         letter != null -> BigLetter(letter, Color.White, size)
         hint != null -> BigLetter(hint, hint.color.copy(alpha = 0.3f), size)
@@ -400,7 +404,7 @@ private fun Progress(state: GameState, modifier: Modifier) {
         is Round.AbcOrder -> Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Letter.all.forEach { letter ->
                 val done = letter.index < round.done
-                val hinted = letter == round.hint
+                val hinted = letter == round.hint?.revealed
                 Box(
                     Modifier
                         .weight(1f)

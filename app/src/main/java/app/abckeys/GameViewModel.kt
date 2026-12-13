@@ -42,6 +42,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var speech: Job? = null
     private var celebration: Job? = null
     private var quiet: Job? = null
+    private var idle: Job? = null
 
     fun onEvent(event: GameEvent) {
         val transition = reduce(_state.value, event, Random.Default)
@@ -49,8 +50,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         transition.effects.forEach(::run)
     }
 
-    /** The app left the screen. Nothing may sound until [onShown], even a party that ends meanwhile. */
-    fun onHidden() = sounds.mute()
+    /**
+     * The app left the screen. Nothing may sound until [onShown], even a party that ends meanwhile. Time off the screen
+     * is not a wait for a press; coming back says the prompt and starts that wait again.
+     */
+    fun onHidden() {
+        idle?.cancel()
+        sounds.mute()
+    }
 
     fun onShown() {
         sounds.unmute()
@@ -66,6 +73,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 delay(QUIET_MS)
                 speech?.join()
                 onEvent(GameEvent.Settled)
+            }
+        }
+        Effect.WatchIdle -> {
+            idle?.cancel()
+            idle = viewModelScope.launch {
+                speech?.join()
+                delay(IDLE_MS)
+                onEvent(GameEvent.Idle)
             }
         }
         Effect.Celebrate -> {
@@ -96,5 +111,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The pause in presses before the next prompt. The prompt also waits for the answer to end. */
         const val QUIET_MS = 1500L
+
+        /** The time with no press after a prompt ends before the hint shows more. */
+        const val IDLE_MS = 8000L
     }
 }
