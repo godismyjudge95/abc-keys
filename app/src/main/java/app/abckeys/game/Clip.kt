@@ -13,6 +13,9 @@ sealed interface Clip {
 
     enum class Praise : Clip { GreatJob, YouFoundIt, Awesome, Hooray, WellDone }
 
+    /** "Oops! Try again!" after a wrong press. */
+    enum class Retry : Clip { Oops, NotQuite, UhOh, Whoops }
+
     enum class Line : Clip { YouDidIt }
 
     enum class Tone : Clip { Chime, Boop, Fanfare }
@@ -24,7 +27,7 @@ sealed interface Clip {
                 Mode.entries.map(::Intro) +
                 Letter.all.map { AskWord(it.word) } +
                 Letter.all.map { IsFor(it.word) } +
-                Praise.entries + Line.entries + Tone.entries
+                Praise.entries + Retry.entries + Line.entries + Tone.entries
     }
 }
 
@@ -37,6 +40,7 @@ val Clip.rawName: String
         is Clip.AskWord -> "word_${word.key}"
         is Clip.IsFor -> "is_for_${word.key}"
         is Clip.Praise -> "praise_${name.snake()}"
+        is Clip.Retry -> "retry_${name.snake()}"
         is Clip.Line -> "line_${name.snake()}"
         is Clip.Tone -> "tone_${name.snake()}"
     }
