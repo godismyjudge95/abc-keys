@@ -1,9 +1,11 @@
 package app.abckeys.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,8 +58,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.abckeys.GameViewModel
 import app.abckeys.Pulse
@@ -70,6 +75,7 @@ import app.abckeys.game.Round
 import app.abckeys.game.STARS_PER_PARTY
 import app.abckeys.game.Word
 import app.abckeys.game.word
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Composable
@@ -85,6 +91,11 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
     var cardCenter by remember { mutableStateOf(Offset.Zero) }
     var mood by remember { mutableStateOf(Mood.Idle) }
     val celebrating = state.phase == Phase.Celebrating
+    val party = animateFloatAsState(
+        if (celebrating) 1f else 0f,
+        tween(PARTY_MOVE_MS, easing = FastOutSlowInEasing),
+        label = "party",
+    )
 
     LaunchedEffect(pulse.seq) {
         val reaction = pulse.reaction ?: return@LaunchedEffect
@@ -111,25 +122,53 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
             ModeRail(state.round.mode, onModeChosen, Modifier.width(84.dp).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Progress(state, Modifier.fillMaxWidth().height(30.dp))
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                     LetterCard(
                         state,
                         pulse,
                         Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                            .fillMaxSize()
+                            .padding(end = OwlyWidth + 8.dp)
+                            // Gone before Owly is halfway over it.
+                            .graphicsLayer { alpha = (1f - 2f * party.value).coerceAtLeast(0f) }
                             .onGloballyPositioned { cardCenter = it.boundsInRoot().center },
                     )
                     Creature(
                         if (celebrating) Mood.Dance else mood,
                         cue = pulse.seq,
-                        modifier = Modifier.width(210.dp).fillMaxHeight(),
+                        modifier = Modifier.owlySlot { party.value },
                     )
                 }
             }
         }
-        if (celebrating) Banner(Modifier.align(Alignment.TopCenter).padding(top = 36.dp))
         ParticleLayer(field, Modifier.fillMaxSize())
+    }
+}
+
+private val OwlyWidth = 210.dp
+private const val PARTY_MOVE_MS = 500
+
+/**
+ * Owly's square during the party, as a fraction of the play area's height. At its highest, the dance lifts Owly's ears
+ * about one square plus the hop above the square's bottom; a bigger square pushes them over the stars.
+ */
+private const val PARTY_OWLY = 0.9f
+
+/**
+ * Owly's slot in the play area: a column right of the card, or, as [party] goes to 1, a bigger square in the middle,
+ * moved right by Owly's lean so Owly itself is centered.
+ * Moved and resized by layout: a graphicsLayer scale over Owly's TextureView makes frames jank.
+ */
+private fun Modifier.owlySlot(party: () -> Float) = layout { measurable, constraints ->
+    val areaWidth = constraints.maxWidth
+    val areaHeight = constraints.maxHeight
+    val p = party()
+    val rest = OwlyWidth.roundToPx()
+    val big = (areaHeight * PARTY_OWLY).roundToInt()
+    val slot = measurable.measure(Constraints.fixed(lerp(rest, big, p), lerp(areaHeight, big, p)))
+    layout(areaWidth, areaHeight) {
+        val middle = (areaWidth - big) / 2 + (big * CREATURE_LEAN).roundToInt()
+        slot.place(lerp(areaWidth - rest, middle, p), areaHeight - slot.height)
     }
 }
 
@@ -317,23 +356,5 @@ private fun Star(filled: Boolean, modifier: Modifier) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Banner(modifier: Modifier) {
-    val pop = remember { Animatable(0.3f) }
-    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessLow)) }
-    Box(
-        modifier
-            .graphicsLayer {
-                scaleX = pop.value
-                scaleY = pop.value
-            }
-            .shadow(12.dp, RoundedCornerShape(40.dp))
-            .background(Palette.star, RoundedCornerShape(40.dp))
-            .padding(horizontal = 36.dp, vertical = 10.dp),
-    ) {
-        Label("You did it!", 54.dp, Palette.ink)
     }
 }

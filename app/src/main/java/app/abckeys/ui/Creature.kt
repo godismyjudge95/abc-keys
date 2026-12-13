@@ -49,6 +49,9 @@ private object Character {
     }
 }
 
+/** How far left of its slot's middle the character stands, as a fraction of the slot's width, to sit close to the card. */
+const val CREATURE_LEAN = Character.ZOOM * Character.SHIFT_LEFT
+
 /**
  * The game's friend. Wrong tilts the head; a new [cue] replays the tilt, so two wrong answers in a row tilt twice.
  * Dance hops until the mood changes.
