@@ -233,6 +233,40 @@ class GameTest {
     }
 
     @Test
+    fun `abc order starts by saying the goal, then asks for A`() {
+        val t = initialState.on(GameEvent.ModeChosen(Mode.AbcOrder))
+
+        assertEquals(listOf(Clip.Intro(Mode.AbcOrder), Clip.Find(letter('A'))), t.played())
+        assertEquals(null, t.state.shown)
+        assertEquals(null, t.state.round.hint)
+    }
+
+    @Test
+    fun `abc order says each correct letter, chimes, and asks for the next letter`() {
+        var state = start(Mode.AbcOrder)
+        for (c in 'A'..'Y') {
+            val t = state.press(c)
+
+            assertEquals("$c", listOf(Clip.Name(letter(c)), Clip.Tone.Chime, Clip.Find(letter(c + 1))), t.played())
+            assertTrue("$c", Effect.React(Reaction.Correct) in t.effects)
+            state = t.state
+        }
+    }
+
+    @Test
+    fun `abc order shows the found letter until the next prompt starts, then hides the next letter`() {
+        val found = start(Mode.AbcOrder).press('A').state
+        assertEquals(letter('A'), found.shown)
+
+        val afterChime = found.on(GameEvent.ClipStarted(Clip.Tone.Chime)).state
+        assertEquals(letter('A'), afterChime.shown)
+
+        val prompted = afterChime.on(GameEvent.ClipStarted(Clip.Find(letter('B')))).state
+        assertEquals(null, prompted.shown)
+        assertEquals(null, prompted.round.hint)
+    }
+
+    @Test
     fun `abc order completes at Z and restarts at A`() {
         var state = start(Mode.AbcOrder)
         for (c in 'A'..'Y') {
@@ -245,6 +279,10 @@ class GameTest {
 
         assertEquals(Phase.Celebrating, party.state.phase)
         assertEquals(26, (party.state.round as Round.AbcOrder).done)
+        val played = party.played()
+        assertTrue("$played", played.getOrNull(2) is Clip.Party)
+        assertEquals(listOf(Clip.Name(letter('Z')), Clip.Tone.Fanfare, played[2]), played)
+        assertTrue(Effect.Celebrate in party.effects)
 
         val asking = party.state.on(GameEvent.CelebrationFinished).state
         assertEquals(Phase.AskingToPlayAgain, asking.phase)

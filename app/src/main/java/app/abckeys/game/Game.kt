@@ -207,7 +207,10 @@ private fun press(state: GameState, letter: Letter, random: Random): Transition 
             if (advanced.next == null) {
                 party(next, Clip.Name(letter), Reaction.Correct, random)
             } else {
-                Transition(next, listOf(play(Clip.Name(letter), Clip.Tone.Chime), Effect.React(Reaction.Correct)))
+                Transition(
+                    next,
+                    listOf(Effect.Play(listOf(Clip.Name(letter), Clip.Tone.Chime) + prompt(advanced)), Effect.React(Reaction.Correct)),
+                )
             }
         } else {
             miss(state, round.copy(misses = round.misses + 1), letter, random)
