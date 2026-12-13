@@ -258,7 +258,7 @@ private fun Label(text: String, size: Dp, color: Color, modifier: Modifier = Mod
 
 /**
  * The last pressed letter, or what the child is looking for: a "?", or the faint hint after a few misses.
- * In Pictures mode the letter sits next to the picture.
+ * When the card has a picture, the letter sits next to it.
  */
 @Composable
 private fun LetterCard(state: GameState, pulse: Pulse, modifier: Modifier) {
