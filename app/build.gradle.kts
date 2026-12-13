@@ -20,6 +20,13 @@ android {
         }
     }
 
+    buildTypes {
+        release {
+            // Internal app, never published: the debug key lets a release build install over a debug one.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
