@@ -26,6 +26,9 @@ sealed interface Clip {
     /** "Do you want to play again?" after a party. */
     enum class Again : Clip { DoYouWant, WantTo, ShouldWe, ReadyForMore, LetsPlay }
 
+    /** "Hi! I'm Owlivia! Pick a game, or press a letter to start!" on the start screen. */
+    enum class Hello : Clip { PickAGame, ChooseAGame, GetStarted }
+
     /** "Here we go!" before the first prompt of a new round. */
     enum class Start : Clip { HereWeGo, LetsGo }
 
@@ -38,7 +41,7 @@ sealed interface Clip {
                 Mode.entries.map(::Intro) +
                 Letter.all.map { AskWord(it.word) } +
                 Letter.all.map { IsFor(it.word) } +
-                Praise.entries + Retry.entries + Party.entries + Again.entries + Start.entries + Tone.entries
+                Praise.entries + Retry.entries + Party.entries + Again.entries + Hello.entries + Start.entries + Tone.entries
     }
 }
 
@@ -54,9 +57,10 @@ val Clip.rawName: String
         is Clip.Retry -> "retry_${name.snake()}"
         is Clip.Party -> "party_${name.snake()}"
         is Clip.Again -> "again_${name.snake()}"
+        is Clip.Hello -> "hello_${name.snake()}"
         is Clip.Start -> "start_${name.snake()}"
         is Clip.Tone -> "tone_${name.snake()}"
     }
 
 private fun String.snake(): String =
-    replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
+    replace(Regex("([a-z])([A-Z])"), "$1_$2").replace(Regex("([A-Z])([A-Z][a-z])"), "$1_$2").lowercase()
