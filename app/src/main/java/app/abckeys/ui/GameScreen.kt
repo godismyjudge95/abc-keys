@@ -147,7 +147,7 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit, onP
                     }
                     Creature(
                         when (state.phase) {
-                            is Phase.Welcome, Phase.Playing -> mood
+                            is Phase.Welcome, Phase.Playing, Phase.Settling -> mood
                             Phase.Celebrating -> Mood.Dance
                             Phase.AskingToPlayAgain -> Mood.Wave
                         },

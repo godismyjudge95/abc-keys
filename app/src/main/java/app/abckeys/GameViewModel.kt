@@ -41,6 +41,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     )
     private var speech: Job? = null
     private var celebration: Job? = null
+    private var quiet: Job? = null
 
     fun onEvent(event: GameEvent) {
         val transition = reduce(_state.value, event, Random.Default)
@@ -59,6 +60,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun run(effect: Effect) = when (effect) {
         is Effect.Play -> speech = sounds.play(effect.clips)
         is Effect.React -> _pulse.update { Pulse(effect.reaction, it.seq + 1) }
+        Effect.Settle -> {
+            quiet?.cancel()
+            quiet = viewModelScope.launch {
+                delay(QUIET_MS)
+                speech?.join()
+                onEvent(GameEvent.Settled)
+            }
+        }
         Effect.Celebrate -> {
             celebration?.cancel()
             celebration = viewModelScope.launch {
@@ -84,5 +93,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The shortest party. It lasts longer when its clips do, so the play-again question never cuts off the party line. */
         const val CELEBRATION_MS = 4000L
+
+        /** The pause in presses before the next prompt. The prompt also waits for the answer to end. */
+        const val QUIET_MS = 1500L
     }
 }
