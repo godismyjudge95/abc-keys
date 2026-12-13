@@ -6,12 +6,13 @@
 #   <engine>_letter X         prints how to write letter X in TEXT so the engine says only its name
 #   <engine>_synth NAME TEXT  prints the path of an audio file, in any format ffmpeg reads, for clip NAME saying TEXT
 # Engines:
+#   files      uses pre-made recordings, VOICE_DIR/<name>.<any extension> (default: voice/candy)
 #   macos_say  synthesizes with `say` (VOICE, RATE)
-#   files      uses pre-made recordings, VOICE_DIR/<name>.<any extension>
 set -euo pipefail
 
-ENGINE="${ENGINE:-macos_say}"
+ENGINE="${ENGINE:-files}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+VOICE_DIR="${VOICE_DIR:-$ROOT/voice/candy}"
 MANIFEST="$ROOT/tools/clips.tsv"
 OUT="$ROOT/app/src/main/res/raw"
 WORK="$(mktemp -d)"
@@ -30,7 +31,7 @@ macos_say_synth() {
 files_letter() { printf '%s' "$1"; }
 files_synth() {
   local f
-  for f in "${VOICE_DIR:?set VOICE_DIR}/$1".*; do
+  for f in "$VOICE_DIR/$1".*; do
     [[ -f $f ]] && { printf '%s' "$f"; return; }
   done
   echo "no recording for $1 in $VOICE_DIR" >&2
