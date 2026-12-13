@@ -21,8 +21,16 @@ ENGINE=macos_say tools/gen-audio.sh                   # macOS say for every clip
 
 To add a clip, add a line to `tools/clips.tsv`, put its recording in `voice/candy/`, and run `tools/gen-audio.sh`.
 
+## Icon
+
+`tools/art/icon/` holds the two 1024 px layers of the adaptive launcher icon, Owly peeking over A B C blocks on a sky gradient. `tools/gen-icon.sh` resizes them into `app/src/main/res/mipmap-<density>/` (needs `cwebp`):
+
+```sh
+tools/gen-icon.sh
+```
+
 ## Credits
 
-- Character: [Owly - interactive owl mascot with 10 moods](https://rive.app/community/files/29300-55492-owly-interactive-owl-mascot-with-10-moods/) by charmotion, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Character: [Owly - interactive owl mascot with 10 moods](https://rive.app/community/files/29300-55492-owly-interactive-owl-mascot-with-10-moods/) by charmotion, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The launcher icon draws Owly too.
 - Voice: generated with [ElevenLabs](https://elevenlabs.io), voice "Candy - Young and Sweet".
 - Font: [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka), SIL Open Font License 1.1 (`third_party/fredoka/OFL.txt`).

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds the adaptive launcher icon layers, app/src/main/res/mipmap-<density>/ic_launcher_{foreground,background}.webp,
+# from the 1024 px sources in tools/art/icon. Each layer is 108 dp square. Needs cwebp.
+# The icon draws Owly by charmotion (CC BY 4.0), see README.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ART="$ROOT/tools/art/icon"
+RES="$ROOT/app/src/main/res"
+
+for density in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
+  dir="$RES/mipmap-${density%%:*}"
+  px="${density##*:}"
+  mkdir -p "$dir"
+  for layer in foreground background; do
+    cwebp -quiet -q 90 -alpha_q 100 -resize "$px" "$px" "$ART/$layer.png" -o "$dir/ic_launcher_$layer.webp"
+  done
+done
+
+echo "Wrote $(ls "$RES"/mipmap-*/ic_launcher_*.webp | wc -l | tr -d ' ') icon layers to $RES"
