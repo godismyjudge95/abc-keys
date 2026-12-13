@@ -1,0 +1,259 @@
+package app.abckeys.game
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class GameTest {
+    private val random = Random(42)
+
+    private fun letter(c: Char) = Letter.all[c - 'A']
+
+    private fun GameState.on(event: GameEvent) = reduce(this, event, random)
+
+    private fun GameState.press(c: Char) = on(GameEvent.LetterPressed(letter(c)))
+
+    private fun Transition.played(): List<Clip> = effects.filterIsInstance<Effect.Play>().flatMap { it.clips }
+
+    private fun start(mode: Mode) = initialState.on(GameEvent.ModeChosen(mode)).state
+
+    private val GameState.findIt get() = round as Round.FindIt
+
+    private fun GameState.otherThanTarget(): Char = if (findIt.target == letter('A')) 'B' else 'A'
+
+    @Test
+    fun `explore says and shows the pressed letter`() {
+        val t = start(Mode.Explore).press('K')
+
+        assertEquals(letter('K'), t.state.shown)
+        assertEquals(listOf(Clip.Name(letter('K'))), t.played())
+        assertEquals(Phase.Playing, t.state.phase)
+    }
+
+    @Test
+    fun `explore celebrates on the fifteenth press`() {
+        var state = start(Mode.Explore)
+        repeat(14) {
+            val t = state.press('Q')
+            assertEquals(Phase.Playing, t.state.phase)
+            state = t.state
+        }
+
+        val t = state.press('Q')
+
+        assertEquals(Phase.Celebrating, t.state.phase)
+        assertTrue(Effect.Celebrate in t.effects)
+        assertTrue(Clip.Line.YouDidIt in t.played())
+    }
+
+    @Test
+    fun `find it starts by asking for the target`() {
+        val t = initialState.on(GameEvent.ModeChosen(Mode.FindIt))
+
+        assertEquals(listOf(Clip.Intro(Mode.FindIt), Clip.Find(t.state.findIt.target)), t.played())
+    }
+
+    @Test
+    fun `find it correct press earns a star and asks for a different letter`() {
+        val state = start(Mode.FindIt)
+        val target = state.findIt.target
+
+        val t = state.press(target.char)
+
+        assertEquals(1, t.state.findIt.stars)
+        assertEquals(target, t.state.shown)
+        assertNotEquals(target, t.state.findIt.target)
+        val played = t.played()
+        assertEquals(4, played.size)
+        assertEquals(Clip.Name(target), played[0])
+        assertEquals(Clip.Tone.Chime, played[1])
+        assertTrue(played[2] is Clip.Praise)
+        assertEquals(Clip.Find(t.state.findIt.target), played[3])
+        assertTrue(Effect.React(Reaction.Correct) in t.effects)
+    }
+
+    @Test
+    fun `find it fifth correct press celebrates then starts a fresh round`() {
+        var state = start(Mode.FindIt)
+        repeat(4) { state = state.press(state.findIt.target.char).state }
+        val lastTarget = state.findIt.target
+
+        val party = state.press(lastTarget.char)
+
+        assertEquals(Phase.Celebrating, party.state.phase)
+        assertEquals(5, party.state.findIt.stars)
+        assertTrue(Effect.Celebrate in party.effects)
+
+        val after = party.state.on(GameEvent.CelebrationFinished)
+
+        assertEquals(Phase.Playing, after.state.phase)
+        assertEquals(0, after.state.findIt.stars)
+        assertNotEquals(lastTarget, after.state.findIt.target)
+        assertEquals(listOf(Clip.Find(after.state.findIt.target)), after.played())
+    }
+
+    @Test
+    fun `find it wrong press keeps stars, says the letter, and asks again`() {
+        var state = start(Mode.FindIt)
+        state = state.press(state.findIt.target.char).state
+        val target = state.findIt.target
+        val wrong = state.otherThanTarget()
+
+        val t = state.press(wrong)
+
+        assertEquals(1, t.state.findIt.stars)
+        assertEquals(target, t.state.findIt.target)
+        assertEquals(1, t.state.findIt.misses)
+        assertEquals(letter(wrong), t.state.shown)
+        assertEquals(listOf(Clip.Name(letter(wrong)), Clip.Tone.Boop, Clip.Find(target)), t.played())
+        assertTrue(Effect.React(Reaction.Wrong) in t.effects)
+    }
+
+    @Test
+    fun `abc order completes at Z and restarts at A`() {
+        var state = start(Mode.AbcOrder)
+        for (c in 'A'..'Y') {
+            val t = state.press(c)
+            assertEquals(Phase.Playing, t.state.phase)
+            state = t.state
+        }
+
+        val party = state.press('Z')
+
+        assertEquals(Phase.Celebrating, party.state.phase)
+        assertEquals(26, (party.state.round as Round.AbcOrder).done)
+
+        val after = party.state.on(GameEvent.CelebrationFinished)
+
+        assertEquals(letter('A'), (after.state.round as Round.AbcOrder).next)
+        assertEquals(listOf(Clip.Find(letter('A'))), after.played())
+    }
+
+    @Test
+    fun `abc order wrong press does not advance`() {
+        val state = start(Mode.AbcOrder).press('A').state
+
+        val t = state.press('M')
+
+        assertEquals(letter('B'), (t.state.round as Round.AbcOrder).next)
+        assertEquals(listOf(Clip.Name(letter('M')), Clip.Tone.Boop, Clip.Find(letter('B'))), t.played())
+        assertTrue(Effect.React(Reaction.Wrong) in t.effects)
+    }
+
+    @Test
+    fun `presses and repeats are ignored during a celebration`() {
+        var state = start(Mode.AbcOrder)
+        for (c in 'A'..'Z') state = state.press(c).state
+
+        for (event in listOf(GameEvent.LetterPressed(letter('K')), GameEvent.Repeat)) {
+            val t = state.on(event)
+            assertEquals(state, t.state)
+            assertEquals(emptyList<Effect>(), t.effects)
+        }
+    }
+
+    @Test
+    fun `choosing a mode during a celebration ends it`() {
+        var state = start(Mode.AbcOrder)
+        for (c in 'A'..'Z') state = state.press(c).state
+
+        val t = state.on(GameEvent.ModeChosen(Mode.Explore))
+
+        assertEquals(GameState(Round.Explore()), t.state)
+        assertEquals(listOf(Clip.Intro(Mode.Explore)), t.played())
+    }
+
+    @Test
+    fun `a late celebration end while playing does nothing`() {
+        val state = start(Mode.FindIt)
+
+        assertEquals(Transition(state), state.on(GameEvent.CelebrationFinished))
+    }
+
+    @Test
+    fun `every transition plays at most one sound sequence`() {
+        var state = start(Mode.FindIt)
+        val events = listOf(GameEvent.ModeChosen(Mode.FindIt)) +
+            ('A'..'Z').map { GameEvent.LetterPressed(letter(it)) } +
+            GameEvent.Repeat + GameEvent.ModeChosen(Mode.AbcOrder) +
+            ('A'..'Z').map { GameEvent.LetterPressed(letter(it)) } +
+            GameEvent.CelebrationFinished
+        for (event in events) {
+            val t = state.on(event)
+            assertTrue("$event", t.effects.count { it is Effect.Play } <= 1)
+            state = t.state
+        }
+    }
+
+    @Test
+    fun `find it hides the target at the start`() {
+        val state = start(Mode.FindIt)
+
+        assertEquals(null, state.shown)
+        assertEquals(null, state.round.hint)
+    }
+
+    @Test
+    fun `find it reveals the letter on a correct press`() {
+        val state = start(Mode.FindIt)
+        val target = state.findIt.target
+
+        assertEquals(target, state.press(target.char).state.shown)
+    }
+
+    @Test
+    fun `a wrong press shows the pressed letter until the prompt plays again`() {
+        val state = start(Mode.FindIt)
+        val wrong = state.otherThanTarget()
+
+        val pressed = state.press(wrong).state
+        assertEquals(letter(wrong), pressed.shown)
+
+        val afterName = pressed.on(GameEvent.ClipStarted(Clip.Name(letter(wrong)))).state
+        assertEquals(letter(wrong), afterName.shown)
+
+        val prompted = afterName.on(GameEvent.ClipStarted(Clip.Find(state.findIt.target))).state
+        assertEquals(null, prompted.shown)
+        assertEquals(null, prompted.round.hint)
+    }
+
+    @Test
+    fun `find it hints the target after three misses and resets the hint on a new target`() {
+        var state = start(Mode.FindIt)
+        val target = state.findIt.target
+        val wrong = state.otherThanTarget()
+        repeat(2) {
+            state = state.press(wrong).state
+            assertEquals(null, state.round.hint)
+        }
+
+        state = state.press(wrong).state
+        assertEquals(target, state.round.hint)
+
+        state = state.press(target.char).state
+        assertEquals(null, state.round.hint)
+        assertEquals(0, state.findIt.misses)
+    }
+
+    @Test
+    fun `abc order hints the next letter after three misses and resets after it is found`() {
+        var state = start(Mode.AbcOrder).press('A').state
+        repeat(2) { state = state.press('X').state }
+        assertEquals(null, state.round.hint)
+
+        state = state.press('X').state
+        assertEquals(letter('B'), state.round.hint)
+
+        state = state.press('B').state
+        assertEquals(null, state.round.hint)
+    }
+
+    @Test
+    fun `repeat replays the current prompt`() {
+        val state = start(Mode.FindIt)
+
+        assertEquals(listOf(Clip.Find(state.findIt.target)), state.on(GameEvent.Repeat).played())
+    }
+}
