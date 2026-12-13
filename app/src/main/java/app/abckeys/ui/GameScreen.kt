@@ -1,9 +1,11 @@
 package app.abckeys.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -41,13 +44,18 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,8 +63,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.abckeys.GameViewModel
 import app.abckeys.Pulse
@@ -70,27 +81,43 @@ import app.abckeys.game.Round
 import app.abckeys.game.STARS_PER_PARTY
 import app.abckeys.game.Word
 import app.abckeys.game.word
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 @Composable
 fun AbcKeysApp(game: GameViewModel) {
     val state by game.state.collectAsStateWithLifecycle()
     val pulse by game.pulse.collectAsStateWithLifecycle()
-    GameScreen(state, pulse, onModeChosen = { game.onEvent(GameEvent.ModeChosen(it)) })
+    val onModeChosen = { mode: Mode -> game.onEvent(GameEvent.ModeChosen(mode)) }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Palette.skyTop, Palette.skyBottom)))) {
+        if (state.phase is Phase.Welcome) {
+            StartScreen(onModeChosen)
+        } else {
+            GameScreen(state, pulse, onModeChosen, onPlayAgain = { game.onEvent(GameEvent.PlayAgain) })
+        }
+    }
 }
 
 @Composable
-fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
+fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit, onPlayAgain: () -> Unit) {
     val field = remember { ParticleField() }
     var cardCenter by remember { mutableStateOf(Offset.Zero) }
     var mood by remember { mutableStateOf(Mood.Idle) }
     val celebrating = state.phase == Phase.Celebrating
+    val party = animateFloatAsState(
+        if (celebrating) 1f else 0f,
+        tween(PARTY_MOVE_MS, easing = FastOutSlowInEasing),
+        label = "party",
+    )
 
     LaunchedEffect(pulse.seq) {
         val reaction = pulse.reaction ?: return@LaunchedEffect
         if (reaction != Reaction.Wrong) field.sparkle(cardCenter)
         mood = when (reaction) {
-            Reaction.Correct -> Mood.Happy
+            // Happy, not straight to idle: leaving the wave for idle can pass through a frown.
+            Reaction.Correct, Reaction.Start -> Mood.Happy
             Reaction.Wrong -> Mood.Wrong
             Reaction.Pressed -> Mood.Idle
         }
@@ -98,11 +125,7 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
         mood = Mood.Idle
     }
 
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Palette.skyTop, Palette.skyBottom))),
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         LaunchedEffect(celebrating) { if (celebrating) field.confetti(width, height) }
@@ -111,25 +134,57 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
             ModeRail(state.round.mode, onModeChosen, Modifier.width(84.dp).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Progress(state, Modifier.fillMaxWidth().height(30.dp))
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LetterCard(
-                        state,
-                        pulse,
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .onGloballyPositioned { cardCenter = it.boundsInRoot().center },
-                    )
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val cardSlot = Modifier
+                        .fillMaxSize()
+                        .padding(end = OwlyWidth + 8.dp)
+                        // Gone before Owly is halfway over it.
+                        .graphicsLayer { alpha = (1f - 2f * party.value).coerceAtLeast(0f) }
+                    if (state.phase == Phase.AskingToPlayAgain) {
+                        PlayAgainButton(state.round.mode.color, onPlayAgain, cardSlot)
+                    } else {
+                        LetterCard(state, pulse, cardSlot.onGloballyPositioned { cardCenter = it.boundsInRoot().center })
+                    }
                     Creature(
-                        if (celebrating) Mood.Dance else mood,
+                        when (state.phase) {
+                            is Phase.Welcome, Phase.Playing -> mood
+                            Phase.Celebrating -> Mood.Dance
+                            Phase.AskingToPlayAgain -> Mood.Wave
+                        },
                         cue = pulse.seq,
-                        modifier = Modifier.width(210.dp).fillMaxHeight(),
+                        modifier = Modifier.owlySlot { party.value },
                     )
                 }
             }
         }
-        if (celebrating) Banner(Modifier.align(Alignment.TopCenter).padding(top = 36.dp))
         ParticleLayer(field, Modifier.fillMaxSize())
+    }
+}
+
+private val OwlyWidth = 210.dp
+private const val PARTY_MOVE_MS = 500
+
+/**
+ * Owly's square during the party, as a fraction of the play area's height. At its highest, the dance lifts Owly's ears
+ * about one square plus the hop above the square's bottom; a bigger square pushes them over the stars.
+ */
+private const val PARTY_OWLY = 0.9f
+
+/**
+ * Owly's slot in the play area: a column right of the card, or, as [party] goes to 1, a bigger square in the middle,
+ * moved right by Owly's lean so Owly itself is centered.
+ * Moved and resized by layout: a graphicsLayer scale over Owly's TextureView makes frames jank.
+ */
+private fun Modifier.owlySlot(party: () -> Float) = layout { measurable, constraints ->
+    val areaWidth = constraints.maxWidth
+    val areaHeight = constraints.maxHeight
+    val p = party()
+    val rest = OwlyWidth.roundToPx()
+    val big = (areaHeight * PARTY_OWLY).roundToInt()
+    val slot = measurable.measure(Constraints.fixed(lerp(rest, big, p), lerp(areaHeight, big, p)))
+    layout(areaWidth, areaHeight) {
+        val middle = (areaWidth - big) / 2 + (big * CREATURE_LEAN).roundToInt()
+        slot.place(lerp(areaWidth - rest, middle, p), areaHeight - slot.height)
     }
 }
 
@@ -138,33 +193,43 @@ private fun ModeRail(current: Mode, onModeChosen: (Mode) -> Unit, modifier: Modi
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (mode in Mode.entries) {
             val selected = mode == current
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .scale(if (selected) 1f else 0.9f)
-                    .shadow(if (selected) 6.dp else 2.dp, RoundedCornerShape(22.dp))
-                    .background(if (selected) mode.color else Color.White, RoundedCornerShape(22.dp))
-                    .border(3.dp, mode.color, RoundedCornerShape(22.dp))
-                    .focusProperties { canFocus = false }
-                    .clickable { onModeChosen(mode) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                val ink = if (selected) Color.White else mode.color
-                ModeIcon(mode, ink)
-                Label(mode.label, 13.dp, ink)
-            }
+            ModeButton(
+                mode,
+                filled = selected,
+                iconSize = 26.dp,
+                onClick = { onModeChosen(mode) },
+                Modifier.weight(1f).fillMaxWidth().scale(if (selected) 1f else 0.9f),
+            )
         }
     }
 }
 
+/** A mode's icon over its name. The name is for grown-ups; the icon is for the child. */
 @Composable
-private fun ModeIcon(mode: Mode, ink: Color) = when (mode) {
-    Mode.Explore -> Label("Aa", 26.dp, ink)
-    Mode.FindIt -> Label("?", 26.dp, ink)
-    Mode.AbcOrder -> Label("ABC", 26.dp, ink)
-    Mode.Picture -> Picture(Letter.all.first().word, Modifier.size(30.dp))
+internal fun ModeButton(mode: Mode, filled: Boolean, iconSize: Dp, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(iconSize * 0.85f)
+    Column(
+        modifier
+            .shadow(if (filled) 6.dp else 2.dp, shape)
+            .background(if (filled) mode.color else Color.White, shape)
+            .border(3.dp, mode.color, shape)
+            .focusProperties { canFocus = false }
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        val ink = if (filled) Color.White else mode.color
+        ModeIcon(mode, ink, iconSize)
+        Label(mode.label, iconSize / 2, ink)
+    }
+}
+
+@Composable
+private fun ModeIcon(mode: Mode, ink: Color, size: Dp) = when (mode) {
+    Mode.Explore -> Label("Aa", size, ink)
+    Mode.FindIt -> Label("?", size, ink)
+    Mode.AbcOrder -> Label("ABC", size, ink)
+    Mode.Picture -> Picture(Letter.all.first().word, Modifier.size(size * 1.15f))
 }
 
 private val Mode.label get() = when (this) {
@@ -233,6 +298,61 @@ private fun LetterCard(state: GameState, pulse: Pulse, modifier: Modifier) {
             }
         }
     }
+}
+
+/** A big round button with a replay arrow and no words, for a child who cannot read yet. */
+@Composable
+private fun PlayAgainButton(color: Color, onClick: () -> Unit, modifier: Modifier) {
+    val appear = remember { Animatable(0.4f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)) }
+    val breathe = rememberInfiniteTransition(label = "play again").animateFloat(
+        0.95f, 1.05f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "play again",
+    )
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        Canvas(
+            Modifier
+                .size(min(maxWidth, maxHeight) * 0.85f)
+                .graphicsLayer {
+                    scaleX = appear.value * breathe.value
+                    scaleY = appear.value * breathe.value
+                }
+                .shadow(12.dp, CircleShape)
+                .background(color, CircleShape)
+                .border(6.dp, Color.White, CircleShape)
+                .focusProperties { canFocus = false }
+                .clickable(onClick = onClick),
+        ) { drawReplayArrow(Color.White) }
+    }
+}
+
+/** A clockwise arrow around the middle, with its head at the top pointing into the gap. */
+private fun DrawScope.drawReplayArrow(color: Color) {
+    val radius = size.minDimension * 0.27f
+    val stroke = size.minDimension * 0.09f
+    val startDegrees = -30f
+    val endDegrees = 270f
+    drawArc(
+        color,
+        startAngle = startDegrees,
+        sweepAngle = endDegrees - startDegrees,
+        useCenter = false,
+        topLeft = center - Offset(radius, radius),
+        size = Size(radius * 2, radius * 2),
+        style = Stroke(width = stroke, cap = StrokeCap.Round),
+    )
+    val end = Math.toRadians(endDegrees.toDouble())
+    val outward = Offset(cos(end).toFloat(), sin(end).toFloat())
+    val ahead = Offset(-outward.y, outward.x)
+    val base = center + outward * radius
+    drawPath(
+        Path().apply {
+            moveTo(base.x + ahead.x * stroke * 1.7f, base.y + ahead.y * stroke * 1.7f)
+            lineTo(base.x + outward.x * stroke * 1.4f, base.y + outward.y * stroke * 1.4f)
+            lineTo(base.x - outward.x * stroke * 1.4f, base.y - outward.y * stroke * 1.4f)
+            close()
+        },
+        color,
+    )
 }
 
 @Composable
@@ -317,23 +437,5 @@ private fun Star(filled: Boolean, modifier: Modifier) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Banner(modifier: Modifier) {
-    val pop = remember { Animatable(0.3f) }
-    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessLow)) }
-    Box(
-        modifier
-            .graphicsLayer {
-                scaleX = pop.value
-                scaleY = pop.value
-            }
-            .shadow(12.dp, RoundedCornerShape(40.dp))
-            .background(Palette.star, RoundedCornerShape(40.dp))
-            .padding(horizontal = 36.dp, vertical = 10.dp),
-    ) {
-        Label("You did it!", 54.dp, Palette.ink)
     }
 }

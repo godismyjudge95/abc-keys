@@ -47,15 +47,32 @@ sealed interface Round {
     }
 }
 
-enum class Phase { Playing, Celebrating }
+/**
+ * [Welcome] is the start screen. A party ends in [AskingToPlayAgain], except in Explore, which has no round to win and
+ * goes back to [Playing].
+ */
+sealed interface Phase {
+    data class Welcome(val hello: Clip.Hello) : Phase
+    data object Playing : Phase
+    data object Celebrating : Phase
+    data object AskingToPlayAgain : Phase
+}
+
+/** Phrase groups that should not repeat soon. They outlive rounds and modes. */
+data class Phrases(
+    val praise: ShuffleBag<Clip.Praise> = ShuffleBag(Clip.Praise.entries),
+    val party: ShuffleBag<Clip.Party> = ShuffleBag(Clip.Party.entries),
+)
 
 /**
  * [shown] is the last letter the child pressed, drawn big on the card until the next prompt starts.
  * [pictured] is the picture on the card. After a correct press the round already has its next word,
  * so the card keeps the found word's picture until the next prompt starts.
+ * [phrases] has no default, so no new state can forget which phrases were said.
  */
 data class GameState(
     val round: Round,
+    val phrases: Phrases,
     val shown: Letter? = null,
     val phase: Phase = Phase.Playing,
     val pictured: Word? = round.picture,
@@ -67,10 +84,14 @@ sealed interface GameEvent {
     data object Repeat : GameEvent
     data object CelebrationFinished : GameEvent
 
+    /** The play-again button. While [Phase.AskingToPlayAgain], a letter, Space or Enter does the same. */
+    data object PlayAgain : GameEvent
+
     data class ClipStarted(val clip: Clip) : GameEvent
 }
 
-enum class Reaction { Pressed, Correct, Wrong }
+/** [Start] greets a new round after play again. */
+enum class Reaction { Pressed, Correct, Wrong, Start }
 
 sealed interface Effect {
     /** Plays clips one after another on the app's only sound channel, cutting off whatever was playing. */
@@ -88,31 +109,41 @@ const val EXPLORE_PRESSES_PER_PARTY = 15
 const val STARS_PER_PARTY = 5
 const val MISSES_BEFORE_HINT = 3
 
-val initialState = GameState(Round.Explore())
+/** The start screen. Its round is the Play round that a letter press continues. */
+fun welcome(hello: Clip.Hello) = GameState(Round.Explore(), Phrases(), phase = Phase.Welcome(hello))
+
+/** Any greeting but [last], so the app never greets the same way twice in a row, even across launches. */
+fun nextHello(last: Clip.Hello?, random: Random): Clip.Hello = Clip.Hello.entries.filter { it != last }.random(random)
 
 fun reduce(state: GameState, event: GameEvent, random: Random): Transition = when (event) {
     is GameEvent.ModeChosen -> {
         val round = start(event.mode, random)
-        Transition(GameState(round), listOf(Effect.Play(listOf(Clip.Intro(event.mode)) + prompt(round))))
+        Transition(GameState(round, state.phrases), listOf(Effect.Play(listOf(Clip.Intro(event.mode)) + prompt(round))))
     }
 
-    GameEvent.CelebrationFinished ->
-        if (state.phase == Phase.Celebrating) {
-            val round = afterParty(state.round, random)
-            Transition(state.copy(round = round, phase = Phase.Playing), listOfNotNull(playPrompt(round)))
-        } else {
-            Transition(state)
-        }
+    GameEvent.CelebrationFinished -> when {
+        state.phase != Phase.Celebrating -> Transition(state)
+        state.round is Round.Explore -> Transition(state.copy(phase = Phase.Playing))
+        else -> Transition(state.copy(phase = Phase.AskingToPlayAgain), listOf(play(Clip.Again.entries.random(random))))
+    }
 
-    GameEvent.Repeat ->
-        if (state.phase == Phase.Playing) {
+    GameEvent.Repeat -> when (val phase = state.phase) {
+        is Phase.Welcome -> Transition(state, listOf(play(phase.hello)))
+        Phase.Playing ->
             Transition(state, listOfNotNull(playPrompt(state.round) ?: state.shown?.let { play(Clip.Name(it)) }))
-        } else {
-            Transition(state)
-        }
+        Phase.Celebrating -> Transition(state)
+        Phase.AskingToPlayAgain -> playAgain(state, random)
+    }
 
-    is GameEvent.LetterPressed ->
-        if (state.phase == Phase.Playing) press(state.round, event.letter, random) else Transition(state)
+    is GameEvent.LetterPressed -> when (state.phase) {
+        is Phase.Welcome -> press(state.copy(phase = Phase.Playing), event.letter, random)
+        Phase.Playing -> press(state, event.letter, random)
+        Phase.Celebrating -> Transition(state)
+        Phase.AskingToPlayAgain -> playAgain(state, random)
+    }
+
+    GameEvent.PlayAgain ->
+        if (state.phase == Phase.AskingToPlayAgain) playAgain(state, random) else Transition(state)
 
     is GameEvent.ClipStarted ->
         Transition(
@@ -125,6 +156,15 @@ private fun start(mode: Mode, random: Random): Round = when (mode) {
     Mode.FindIt -> Round.FindIt(Cue.Name, pickTarget(except = null, random))
     Mode.Picture -> Round.FindIt(Cue.Picture, pickTarget(except = null, random))
     Mode.AbcOrder -> Round.AbcOrder()
+}
+
+/** The key or tap that starts the new round is not an answer. */
+private fun playAgain(state: GameState, random: Random): Transition {
+    val round = afterParty(state.round, random)
+    return Transition(
+        GameState(round, state.phrases),
+        listOf(Effect.Play(listOf(Clip.Start.entries.random(random)) + prompt(round)), Effect.React(Reaction.Start)),
+    )
 }
 
 private fun afterParty(round: Round, random: Random): Round = when (round) {
@@ -141,12 +181,12 @@ private fun prompt(round: Round): List<Clip> = when (round) {
 
 private fun playPrompt(round: Round): Effect? = prompt(round).takeIf { it.isNotEmpty() }?.let(Effect::Play)
 
-private fun press(round: Round, letter: Letter, random: Random): Transition = when (round) {
+private fun press(state: GameState, letter: Letter, random: Random): Transition = when (val round = state.round) {
     is Round.Explore -> {
         val presses = round.presses + 1
-        val next = GameState(Round.Explore(presses), shown = letter)
+        val next = GameState(Round.Explore(presses), state.phrases, shown = letter)
         if (presses % EXPLORE_PRESSES_PER_PARTY == 0) {
-            party(next, Clip.Name(letter), Reaction.Pressed)
+            party(next, Clip.Name(letter), Reaction.Pressed, random)
         } else {
             Transition(next, listOf(play(Clip.Name(letter)), Effect.React(Reaction.Pressed)))
         }
@@ -157,55 +197,58 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
             val stars = round.stars + 1
             val answer = round.cue.answer(letter)
             if (stars == STARS_PER_PARTY) {
-                party(GameState(round.copy(stars = stars), shown = letter), answer, Reaction.Correct)
+                party(GameState(round.copy(stars = stars), state.phrases, shown = letter), answer, Reaction.Correct, random)
             } else {
                 val next = Round.FindIt(round.cue, pickTarget(except = letter, random), stars)
+                val (praise, bag) = state.phrases.praise.draw(random)
                 Transition(
-                    GameState(next, shown = letter, pictured = round.picture),
+                    GameState(next, state.phrases.copy(praise = bag), shown = letter, pictured = round.picture),
                     listOf(
-                        play(answer, Clip.Tone.Chime, Clip.Praise.entries.random(random), round.cue.prompt(next.target)),
+                        play(answer, Clip.Tone.Chime, praise, round.cue.prompt(next.target)),
                         Effect.React(Reaction.Correct),
                     ),
                 )
             }
         } else {
-            Transition(
-                GameState(round.copy(misses = round.misses + 1), shown = letter),
-                listOf(
-                    play(Clip.Name(letter), Clip.Tone.Boop, round.cue.prompt(round.target)),
-                    Effect.React(Reaction.Wrong),
-                ),
-            )
+            miss(state, round.copy(misses = round.misses + 1), letter, random)
         }
 
     is Round.AbcOrder -> {
-        val expected = checkNotNull(round.next) { "a finished AbcOrder round only exists while celebrating" }
+        val expected = checkNotNull(round.next) { "a finished AbcOrder round only exists after its party starts" }
         if (letter == expected) {
             val advanced = Round.AbcOrder(done = round.done + 1)
-            val next = GameState(advanced, shown = letter)
+            val next = GameState(advanced, state.phrases, shown = letter)
             if (advanced.next == null) {
-                party(next, Clip.Name(letter), Reaction.Correct)
+                party(next, Clip.Name(letter), Reaction.Correct, random)
             } else {
-                Transition(next, listOf(play(Clip.Name(letter), Clip.Tone.Chime), Effect.React(Reaction.Correct)))
+                Transition(
+                    next,
+                    listOf(Effect.Play(listOf(Clip.Name(letter), Clip.Tone.Chime) + prompt(advanced)), Effect.React(Reaction.Correct)),
+                )
             }
         } else {
-            Transition(
-                GameState(round.copy(misses = round.misses + 1), shown = letter),
-                listOf(
-                    play(Clip.Name(letter), Clip.Tone.Boop, Clip.Find(expected)),
-                    Effect.React(Reaction.Wrong),
-                ),
-            )
+            miss(state, round.copy(misses = round.misses + 1), letter, random)
         }
     }
 }
 
-private fun party(state: GameState, answer: Clip, reaction: Reaction) = Transition(
-    state.copy(phase = Phase.Celebrating),
+private fun party(state: GameState, answer: Clip, reaction: Reaction, random: Random): Transition {
+    val (line, bag) = state.phrases.party.draw(random)
+    return Transition(
+        state.copy(phase = Phase.Celebrating, phrases = state.phrases.copy(party = bag)),
+        listOf(
+            play(answer, Clip.Tone.Fanfare, line),
+            Effect.React(reaction),
+            Effect.Celebrate,
+        ),
+    )
+}
+
+private fun miss(state: GameState, round: Round, pressed: Letter, random: Random) = Transition(
+    GameState(round, state.phrases, shown = pressed),
     listOf(
-        play(answer, Clip.Tone.Fanfare, Clip.Line.YouDidIt),
-        Effect.React(reaction),
-        Effect.Celebrate,
+        Effect.Play(listOf(Clip.Name(pressed), Clip.Tone.Boop, Clip.Retry.entries.random(random)) + prompt(round)),
+        Effect.React(Reaction.Wrong),
     ),
 )
 

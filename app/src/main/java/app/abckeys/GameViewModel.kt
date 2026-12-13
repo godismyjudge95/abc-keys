@@ -1,16 +1,18 @@
 package app.abckeys
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.abckeys.audio.SoundBoard
+import app.abckeys.game.Clip
 import app.abckeys.game.Effect
 import app.abckeys.game.GameEvent
 import app.abckeys.game.GameState
-import app.abckeys.game.Mode
 import app.abckeys.game.Reaction
-import app.abckeys.game.initialState
+import app.abckeys.game.nextHello
 import app.abckeys.game.reduce
+import app.abckeys.game.welcome
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +26,7 @@ import kotlin.random.Random
 data class Pulse(val reaction: Reaction?, val seq: Int)
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
-    private val _state = MutableStateFlow(initialState)
+    private val _state = MutableStateFlow(welcome(greetingForThisLaunch(app)))
     val state: StateFlow<GameState> = _state.asStateFlow()
 
     private val _pulse = MutableStateFlow(Pulse(null, 0))
@@ -34,8 +36,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         app,
         viewModelScope,
         onClipStarted = { onEvent(GameEvent.ClipStarted(it)) },
-        onReady = { onEvent(GameEvent.ModeChosen(Mode.Explore)) },
+        // Says the start screen's greeting, or whatever the child started before the clips loaded.
+        onReady = { onEvent(GameEvent.Repeat) },
     )
+    private var speech: Job? = null
     private var celebration: Job? = null
 
     fun onEvent(event: GameEvent) {
@@ -45,12 +49,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun run(effect: Effect) = when (effect) {
-        is Effect.Play -> sounds.play(effect.clips)
+        is Effect.Play -> speech = sounds.play(effect.clips)
         is Effect.React -> _pulse.update { Pulse(effect.reaction, it.seq + 1) }
         Effect.Celebrate -> {
             celebration?.cancel()
             celebration = viewModelScope.launch {
                 delay(CELEBRATION_MS)
+                speech?.join()
                 onEvent(GameEvent.CelebrationFinished)
             }
         }
@@ -59,6 +64,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() = sounds.release()
 
     companion object {
+        private const val PREFS = "abc_keys"
+        private const val LAST_HELLO = "last_hello"
+
+        /** Saved before it plays, so the next launch picks a different greeting even if this one is cut off. */
+        private fun greetingForThisLaunch(app: Application): Clip.Hello {
+            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val last = prefs.getString(LAST_HELLO, null)?.let { saved -> Clip.Hello.entries.find { it.name == saved } }
+            return nextHello(last, Random.Default).also { prefs.edit().putString(LAST_HELLO, it.name).apply() }
+        }
+
+        /** The shortest party. It lasts longer when its clips do, so the play-again question never cuts off the party line. */
         const val CELEBRATION_MS = 4000L
     }
 }
