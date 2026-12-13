@@ -57,7 +57,8 @@ sealed interface Phase {
 
     /**
      * After an answer that does not start a party. Young children often press the same key again, so a press counts
-     * for nothing until [GameEvent.Settled] goes back to [Playing] and says the next prompt.
+     * for nothing until [GameEvent.Settled] goes back to [Playing] and says the next prompt. The one exception is the
+     * right answer to a question the child already heard: the next letter in A to Z, or the target after a miss.
      */
     data object Settling : Phase
 
@@ -164,7 +165,12 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
     is GameEvent.LetterPressed -> when (state.phase) {
         is Phase.Welcome -> press(state.copy(phase = Phase.Playing), event.letter, random)
         Phase.Playing -> press(state, event.letter, random)
-        Phase.Settling -> Transition(state, listOf(Effect.Settle))
+        Phase.Settling ->
+            if (event.letter == heardAnswer(state.round)) {
+                press(state.copy(phase = Phase.Playing), event.letter, random)
+            } else {
+                Transition(state, listOf(Effect.Settle))
+            }
         Phase.Celebrating -> Transition(state)
         Phase.AskingToPlayAgain -> playAgain(state, random)
     }
@@ -215,6 +221,13 @@ private fun answered(state: GameState, answer: List<Clip>, reaction: Reaction) =
     state.copy(phase = Phase.Settling),
     listOf(Effect.Play(answer), Effect.React(reaction), Effect.Settle),
 )
+
+/** The answer the child can know before the next prompt plays, or null when only the prompt can tell it. */
+private fun heardAnswer(round: Round): Letter? = when (round) {
+    is Round.Explore -> null
+    is Round.FindIt -> round.target.takeIf { round.misses > 0 }
+    is Round.AbcOrder -> round.next
+}
 
 private fun prompted(state: GameState) =
     Transition(state.copy(phase = Phase.Playing), listOfNotNull(playPrompt(state.round)))

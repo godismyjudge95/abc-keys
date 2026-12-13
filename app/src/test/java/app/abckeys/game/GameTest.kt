@@ -686,7 +686,8 @@ class GameTest {
         val wrong = state.otherThanTarget()
         var mashed = state.press(wrong).state
 
-        for (c in listOf(wrong, 'Q', target.char, wrong)) {
+        val mash = listOf(wrong, 'Q', wrong).filter { it != target.char }
+        for (c in mash) {
             val t = mashed.press(c)
             assertEquals(emptyList<Clip>(), t.played())
             mashed = t.state
@@ -711,6 +712,39 @@ class GameTest {
 
         assertEquals(letter('C'), (next.round as Round.AbcOrder).next)
         assertEquals(0, (next.round as Round.AbcOrder).misses)
+    }
+
+    @Test
+    fun `the target pressed during the wait after a miss counts as found`() {
+        val state = start(Mode.FindIt)
+        val target = state.findIt.target
+        val missed = state.press(state.otherThanTarget()).state
+
+        val t = missed.press(target.char)
+
+        assertEquals(1, t.state.findIt.stars)
+        assertTrue(Effect.React(Reaction.Correct) in t.effects)
+    }
+
+    @Test
+    fun `abc order typed quickly counts every letter in order`() {
+        var state = start(Mode.AbcOrder)
+        for (c in "ABC") state = state.press(c).state
+
+        assertEquals(letter('D'), (state.round as Round.AbcOrder).next)
+        assertEquals(0, (state.round as Round.AbcOrder).misses)
+    }
+
+    @Test
+    fun `a new find it target pressed during the wait does not count before its prompt`() {
+        val state = start(Mode.FindIt)
+        val found = state.press(state.findIt.target.char).state
+        val next = found.findIt.target
+
+        val t = found.press(next.char)
+
+        assertEquals(1, t.state.findIt.stars)
+        assertEquals(listOf(Effect.Settle), t.effects)
     }
 
     @Test
