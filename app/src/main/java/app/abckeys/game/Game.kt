@@ -82,7 +82,8 @@ sealed interface GameEvent {
     data class ClipStarted(val clip: Clip) : GameEvent
 }
 
-enum class Reaction { Pressed, Correct, Wrong }
+/** [Start] greets a new round after play again. */
+enum class Reaction { Pressed, Correct, Wrong, Start }
 
 sealed interface Effect {
     /** Plays clips one after another on the app's only sound channel, cutting off whatever was playing. */
@@ -148,7 +149,7 @@ private fun playAgain(state: GameState, random: Random): Transition {
     val round = afterParty(state.round, random)
     return Transition(
         GameState(round, state.phrases),
-        listOf(Effect.Play(listOf(Clip.Start.entries.random(random)) + prompt(round))),
+        listOf(Effect.Play(listOf(Clip.Start.entries.random(random)) + prompt(round)), Effect.React(Reaction.Start)),
     )
 }
 

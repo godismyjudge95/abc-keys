@@ -130,7 +130,7 @@ class GameTest {
             val played = t.played()
             assertTrue("$played", played[0] is Clip.Start)
             assertEquals(listOf(played[0], Clip.Find(t.state.findIt.target)), played)
-            assertEquals(emptyList<Effect>(), t.effects.filterIsInstance<Effect.React>())
+            assertEquals(listOf(Effect.React(Reaction.Start)), t.effects.filterIsInstance<Effect.React>())
         }
     }
 

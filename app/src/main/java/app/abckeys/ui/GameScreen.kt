@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -43,8 +44,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -61,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.abckeys.GameViewModel
@@ -75,18 +81,25 @@ import app.abckeys.game.Round
 import app.abckeys.game.STARS_PER_PARTY
 import app.abckeys.game.Word
 import app.abckeys.game.word
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 @Composable
 fun AbcKeysApp(game: GameViewModel) {
     val state by game.state.collectAsStateWithLifecycle()
     val pulse by game.pulse.collectAsStateWithLifecycle()
-    GameScreen(state, pulse, onModeChosen = { game.onEvent(GameEvent.ModeChosen(it)) })
+    GameScreen(
+        state,
+        pulse,
+        onModeChosen = { game.onEvent(GameEvent.ModeChosen(it)) },
+        onPlayAgain = { game.onEvent(GameEvent.PlayAgain) },
+    )
 }
 
 @Composable
-fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
+fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit, onPlayAgain: () -> Unit) {
     val field = remember { ParticleField() }
     var cardCenter by remember { mutableStateOf(Offset.Zero) }
     var mood by remember { mutableStateOf(Mood.Idle) }
@@ -101,7 +114,8 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
         val reaction = pulse.reaction ?: return@LaunchedEffect
         if (reaction != Reaction.Wrong) field.sparkle(cardCenter)
         mood = when (reaction) {
-            Reaction.Correct -> Mood.Happy
+            // Happy, not straight to idle: leaving the wave for idle can pass through a frown.
+            Reaction.Correct, Reaction.Start -> Mood.Happy
             Reaction.Wrong -> Mood.Wrong
             Reaction.Pressed -> Mood.Idle
         }
@@ -123,18 +137,22 @@ fun GameScreen(state: GameState, pulse: Pulse, onModeChosen: (Mode) -> Unit) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Progress(state, Modifier.fillMaxWidth().height(30.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LetterCard(
-                        state,
-                        pulse,
-                        Modifier
-                            .fillMaxSize()
-                            .padding(end = OwlyWidth + 8.dp)
-                            // Gone before Owly is halfway over it.
-                            .graphicsLayer { alpha = (1f - 2f * party.value).coerceAtLeast(0f) }
-                            .onGloballyPositioned { cardCenter = it.boundsInRoot().center },
-                    )
+                    val cardSlot = Modifier
+                        .fillMaxSize()
+                        .padding(end = OwlyWidth + 8.dp)
+                        // Gone before Owly is halfway over it.
+                        .graphicsLayer { alpha = (1f - 2f * party.value).coerceAtLeast(0f) }
+                    if (state.phase == Phase.AskingToPlayAgain) {
+                        PlayAgainButton(state.round.mode.color, onPlayAgain, cardSlot)
+                    } else {
+                        LetterCard(state, pulse, cardSlot.onGloballyPositioned { cardCenter = it.boundsInRoot().center })
+                    }
                     Creature(
-                        if (celebrating) Mood.Dance else mood,
+                        when (state.phase) {
+                            Phase.Playing -> mood
+                            Phase.Celebrating -> Mood.Dance
+                            Phase.AskingToPlayAgain -> Mood.Wave
+                        },
                         cue = pulse.seq,
                         modifier = Modifier.owlySlot { party.value },
                     )
@@ -272,6 +290,61 @@ private fun LetterCard(state: GameState, pulse: Pulse, modifier: Modifier) {
             }
         }
     }
+}
+
+/** A big round button with a replay arrow and no words, for a child who cannot read yet. */
+@Composable
+private fun PlayAgainButton(color: Color, onClick: () -> Unit, modifier: Modifier) {
+    val appear = remember { Animatable(0.4f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)) }
+    val breathe = rememberInfiniteTransition(label = "play again").animateFloat(
+        0.95f, 1.05f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "play again",
+    )
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        Canvas(
+            Modifier
+                .size(min(maxWidth, maxHeight) * 0.85f)
+                .graphicsLayer {
+                    scaleX = appear.value * breathe.value
+                    scaleY = appear.value * breathe.value
+                }
+                .shadow(12.dp, CircleShape)
+                .background(color, CircleShape)
+                .border(6.dp, Color.White, CircleShape)
+                .focusProperties { canFocus = false }
+                .clickable(onClick = onClick),
+        ) { drawReplayArrow(Color.White) }
+    }
+}
+
+/** A clockwise arrow around the middle, with its head at the top pointing into the gap. */
+private fun DrawScope.drawReplayArrow(color: Color) {
+    val radius = size.minDimension * 0.27f
+    val stroke = size.minDimension * 0.09f
+    val startDegrees = -30f
+    val endDegrees = 270f
+    drawArc(
+        color,
+        startAngle = startDegrees,
+        sweepAngle = endDegrees - startDegrees,
+        useCenter = false,
+        topLeft = center - Offset(radius, radius),
+        size = Size(radius * 2, radius * 2),
+        style = Stroke(width = stroke, cap = StrokeCap.Round),
+    )
+    val end = Math.toRadians(endDegrees.toDouble())
+    val outward = Offset(cos(end).toFloat(), sin(end).toFloat())
+    val ahead = Offset(-outward.y, outward.x)
+    val base = center + outward * radius
+    drawPath(
+        Path().apply {
+            moveTo(base.x + ahead.x * stroke * 1.7f, base.y + ahead.y * stroke * 1.7f)
+            lineTo(base.x + outward.x * stroke * 1.4f, base.y + outward.y * stroke * 1.4f)
+            lineTo(base.x - outward.x * stroke * 1.4f, base.y - outward.y * stroke * 1.4f)
+            close()
+        },
+        color,
+    )
 }
 
 @Composable
