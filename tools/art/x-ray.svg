@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8FE3D2"/>
+      <stop offset="0.6" stop-color="#4FC3B0"/>
+      <stop offset="1" stop-color="#2F9C93"/>
+    </linearGradient>
+    <linearGradient id="frameSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A8C86"/>
+      <stop offset="1" stop-color="#1F6F70"/>
+    </linearGradient>
+    <linearGradient id="frameShine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/>
+      <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="screen" cx="0.5" cy="0.5" r="0.62">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.65" stop-color="#D9F6FF"/>
+      <stop offset="1" stop-color="#9ADDFB"/>
+    </radialGradient>
+    <radialGradient id="film" cx="0.5" cy="0.5" r="0.75">
+      <stop offset="0" stop-color="#34558A"/>
+      <stop offset="0.65" stop-color="#1F3358"/>
+      <stop offset="1" stop-color="#14223D"/>
+    </radialGradient>
+    <linearGradient id="pole" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8994A8"/>
+      <stop offset="0.4" stop-color="#DCE2EB"/>
+      <stop offset="1" stop-color="#7A869B"/>
+    </linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C3CCD8"/>
+      <stop offset="1" stop-color="#7B889D"/>
+    </linearGradient>
+    <radialGradient id="wheel" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#6E778A"/>
+      <stop offset="1" stop-color="#343A48"/>
+    </radialGradient>
+    <linearGradient id="clip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE58F"/>
+      <stop offset="1" stop-color="#F3A436"/>
+    </linearGradient>
+    <filter id="xray" x="-30%" y="-30%" width="160%" height="160%">
+      <feColorMatrix in="SourceGraphic" type="saturate" values="0" result="gray"/>
+      <feComponentTransfer in="gray" result="bone">
+        <feFuncR type="linear" slope="0.55" intercept="0.40"/>
+        <feFuncG type="linear" slope="0.55" intercept="0.45"/>
+        <feFuncB type="linear" slope="0.5" intercept="0.50"/>
+      </feComponentTransfer>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="blur"/>
+      <feFlood flood-color="#7FD4FF" flood-opacity="0.85"/>
+      <feComposite in2="blur" operator="in" result="glow"/>
+      <feMerge>
+        <feMergeNode in="glow"/>
+        <feMergeNode in="bone"/>
+      </feMerge>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <clipPath id="filmClip">
+      <rect x="40" y="36" width="176" height="110" rx="8"/>
+    </clipPath>
+  </defs>
+
+  <rect x="119" y="168" width="18" height="56" rx="5" fill="url(#pole)"/>
+  <rect x="48" y="214" width="160" height="17" rx="8.5" fill="url(#base)"/>
+  <g fill="url(#wheel)">
+    <circle cx="64" cy="238" r="12"/>
+    <circle cx="128" cy="238" r="12"/>
+    <circle cx="192" cy="238" r="12"/>
+  </g>
+  <g fill="#C5CCD8">
+    <circle cx="64" cy="238" r="4.5"/>
+    <circle cx="128" cy="238" r="4.5"/>
+    <circle cx="192" cy="238" r="4.5"/>
+  </g>
+
+  <rect x="10" y="12" width="236" height="164" rx="26" fill="url(#frameSide)"/>
+  <rect x="10" y="6" width="236" height="164" rx="26" fill="url(#frame)"/>
+  <rect x="10" y="6" width="236" height="164" rx="26" fill="url(#frameShine)"/>
+  <rect x="25" y="21" width="206" height="134" rx="14" fill="#1E7C78" opacity="0.55"/>
+  <rect x="25" y="23" width="206" height="132" rx="14" fill="url(#screen)"/>
+
+  <rect x="40" y="36" width="176" height="110" rx="8" fill="#FFFFFF" opacity="0.9" filter="url(#soft)"/>
+  <rect x="40" y="36" width="176" height="110" rx="8" fill="url(#film)"/>
+  <g clip-path="url(#filmClip)">
+    <image href="emoji.png" x="58" y="22" width="140" height="140" filter="url(#xray)" transform="rotate(25 128 92)"/>
+  </g>
+
+  <rect x="62" y="28" width="24" height="17" rx="5" fill="url(#clip)"/>
+  <rect x="170" y="28" width="24" height="17" rx="5" fill="url(#clip)"/>
+  <rect x="66" y="30" width="16" height="4" rx="2" fill="#FFFFFF" opacity="0.6"/>
+  <rect x="174" y="30" width="16" height="4" rx="2" fill="#FFFFFF" opacity="0.6"/>
+</svg>

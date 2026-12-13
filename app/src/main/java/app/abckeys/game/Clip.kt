@@ -5,6 +5,12 @@ sealed interface Clip {
     data class Find(val letter: Letter) : Clip
     data class Intro(val mode: Mode) : Clip
 
+    /** "Apple! What letter does apple start with?" */
+    data class AskWord(val word: Word) : Clip
+
+    /** "A is for apple!" */
+    data class IsFor(val word: Word) : Clip
+
     enum class Praise : Clip { GreatJob, YouFoundIt, Awesome, Hooray, WellDone }
 
     enum class Line : Clip { YouDidIt }
@@ -16,6 +22,8 @@ sealed interface Clip {
             Letter.all.map(::Name) +
                 Letter.all.map(::Find) +
                 Mode.entries.map(::Intro) +
+                Letter.all.map { AskWord(it.word) } +
+                Letter.all.map { IsFor(it.word) } +
                 Praise.entries + Line.entries + Tone.entries
     }
 }
@@ -26,6 +34,8 @@ val Clip.rawName: String
         is Clip.Name -> "name_${letter.lower}"
         is Clip.Find -> "find_${letter.lower}"
         is Clip.Intro -> "intro_${mode.name.snake()}"
+        is Clip.AskWord -> "word_${word.key}"
+        is Clip.IsFor -> "is_for_${word.key}"
         is Clip.Praise -> "praise_${name.snake()}"
         is Clip.Line -> "line_${name.snake()}"
         is Clip.Tone -> "tone_${name.snake()}"

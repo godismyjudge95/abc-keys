@@ -1,0 +1,27 @@
+# Pictures mode: drawable name (res/drawable-nodpi/<name>.png) TAB path in github.com/microsoft/fluentui-emoji. Names must match Word.picture. Optional third column <art>: redraw from tools/art/<art>.svg.
+picture_apple	assets/Red apple/3D/red_apple_3d.png
+picture_banana	assets/Banana/3D/banana_3d.png
+picture_cat	assets/Cat/3D/cat_3d.png
+picture_dog	assets/Dog/3D/dog_3d.png
+picture_elephant	assets/Elephant/3D/elephant_3d.png
+picture_fish	assets/Fish/3D/fish_3d.png
+picture_grapes	assets/Grapes/3D/grapes_3d.png
+picture_horse	assets/Horse/3D/horse_3d.png
+picture_ice_cream	assets/Soft ice cream/3D/soft_ice_cream_3d.png
+picture_jellyfish	assets/Jellyfish/3D/jellyfish_3d.png
+picture_kite	assets/Kite/3D/kite_3d.png
+picture_lion	assets/Lion/3D/lion_3d.png
+picture_monkey	assets/Monkey/3D/monkey_3d.png
+picture_nose	assets/Nose/Default/3D/nose_3d_default.png
+picture_orange	assets/Tangerine/3D/tangerine_3d.png
+picture_pig	assets/Pig/3D/pig_3d.png
+picture_queen	assets/Princess/Default/3D/princess_3d_default.png
+picture_rainbow	assets/Rainbow/3D/rainbow_3d.png
+picture_sun	assets/Sun/3D/sun_3d.png
+picture_turtle	assets/Turtle/3D/turtle_3d.png
+picture_umbrella	assets/Umbrella/3D/umbrella_3d.png
+picture_violin	assets/Violin/3D/violin_3d.png
+picture_watermelon	assets/Watermelon/3D/watermelon_3d.png
+picture_x_ray	assets/Bone/3D/bone_3d.png	x-ray
+picture_yo_yo	assets/Yo-yo/3D/yo-yo_3d.png
+picture_zebra	assets/Zebra/3D/zebra_3d.png

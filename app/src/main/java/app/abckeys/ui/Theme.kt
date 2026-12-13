@@ -39,4 +39,5 @@ val Mode.color: Color
         Mode.Explore -> Color(0xFFFF8A3D)
         Mode.FindIt -> Color(0xFF9B5DE5)
         Mode.AbcOrder -> Color(0xFF3FB950)
+        Mode.Picture -> Color(0xFF3EA6F3)
     }

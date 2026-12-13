@@ -2,12 +2,30 @@ package app.abckeys.game
 
 import kotlin.random.Random
 
-enum class Mode { Explore, FindIt, AbcOrder }
+enum class Mode { Explore, FindIt, AbcOrder, Picture }
+
+/** How a [Round.FindIt] asks for its hidden letter, and how it names the letter once the child finds it. */
+enum class Cue(val mode: Mode) {
+    Name(Mode.FindIt),
+    Picture(Mode.Picture),
+    ;
+
+    fun prompt(target: Letter): Clip = when (this) {
+        Name -> Clip.Find(target)
+        Picture -> Clip.AskWord(target.word)
+    }
+
+    fun answer(letter: Letter): Clip = when (this) {
+        Name -> Clip.Name(letter)
+        Picture -> Clip.IsFor(letter.word)
+    }
+}
 
 /** The letter the child must press is heard, never seen, until [hint] reveals it after a few misses. */
 sealed interface Round {
     val mode: Mode
     val hint: Letter?
+    val picture: Word? get() = null
 
     data class Explore(val presses: Int = 0) : Round {
         override val mode get() = Mode.Explore
@@ -15,9 +33,10 @@ sealed interface Round {
     }
 
     /** [misses] counts wrong presses on the current [target] only. */
-    data class FindIt(val target: Letter, val stars: Int = 0, val misses: Int = 0) : Round {
-        override val mode get() = Mode.FindIt
+    data class FindIt(val cue: Cue, val target: Letter, val stars: Int = 0, val misses: Int = 0) : Round {
+        override val mode get() = cue.mode
         override val hint get() = target.takeIf { misses >= MISSES_BEFORE_HINT }
+        override val picture get() = target.word.takeIf { cue == Cue.Picture }
     }
 
     /** [done] counts letters already pressed in order; 26 only while celebrating. [misses] counts wrong presses on [next]. */
@@ -30,11 +49,16 @@ sealed interface Round {
 
 enum class Phase { Playing, Celebrating }
 
-/** [shown] is the last letter the child pressed, drawn big on the card until the next prompt starts. */
+/**
+ * [shown] is the last letter the child pressed, drawn big on the card until the next prompt starts.
+ * [pictured] is the picture on the card. After a correct press the round already has its next word,
+ * so the card keeps the found word's picture until the next prompt starts.
+ */
 data class GameState(
     val round: Round,
     val shown: Letter? = null,
     val phase: Phase = Phase.Playing,
+    val pictured: Word? = round.picture,
 )
 
 sealed interface GameEvent {
@@ -91,24 +115,27 @@ fun reduce(state: GameState, event: GameEvent, random: Random): Transition = whe
         if (state.phase == Phase.Playing) press(state.round, event.letter, random) else Transition(state)
 
     is GameEvent.ClipStarted ->
-        Transition(if (event.clip is Clip.Find) state.copy(shown = null) else state)
+        Transition(
+            if (event.clip in prompt(state.round)) state.copy(shown = null, pictured = state.round.picture) else state,
+        )
 }
 
 private fun start(mode: Mode, random: Random): Round = when (mode) {
     Mode.Explore -> Round.Explore()
-    Mode.FindIt -> Round.FindIt(target = pickTarget(except = null, random))
+    Mode.FindIt -> Round.FindIt(Cue.Name, pickTarget(except = null, random))
+    Mode.Picture -> Round.FindIt(Cue.Picture, pickTarget(except = null, random))
     Mode.AbcOrder -> Round.AbcOrder()
 }
 
 private fun afterParty(round: Round, random: Random): Round = when (round) {
     is Round.Explore -> round
-    is Round.FindIt -> Round.FindIt(target = pickTarget(except = round.target, random))
+    is Round.FindIt -> Round.FindIt(round.cue, pickTarget(except = round.target, random))
     is Round.AbcOrder -> Round.AbcOrder()
 }
 
 private fun prompt(round: Round): List<Clip> = when (round) {
     is Round.Explore -> emptyList()
-    is Round.FindIt -> listOf(Clip.Find(round.target))
+    is Round.FindIt -> listOf(round.cue.prompt(round.target))
     is Round.AbcOrder -> listOfNotNull(round.next?.let(Clip::Find))
 }
 
@@ -119,7 +146,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
         val presses = round.presses + 1
         val next = GameState(Round.Explore(presses), shown = letter)
         if (presses % EXPLORE_PRESSES_PER_PARTY == 0) {
-            party(next, letter, Reaction.Pressed)
+            party(next, Clip.Name(letter), Reaction.Pressed)
         } else {
             Transition(next, listOf(play(Clip.Name(letter)), Effect.React(Reaction.Pressed)))
         }
@@ -128,14 +155,15 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
     is Round.FindIt ->
         if (letter == round.target) {
             val stars = round.stars + 1
+            val answer = round.cue.answer(letter)
             if (stars == STARS_PER_PARTY) {
-                party(GameState(round.copy(stars = stars), shown = letter), letter, Reaction.Correct)
+                party(GameState(round.copy(stars = stars), shown = letter), answer, Reaction.Correct)
             } else {
-                val target = pickTarget(except = letter, random)
+                val next = Round.FindIt(round.cue, pickTarget(except = letter, random), stars)
                 Transition(
-                    GameState(Round.FindIt(target, stars), shown = letter),
+                    GameState(next, shown = letter, pictured = round.picture),
                     listOf(
-                        play(Clip.Name(letter), Clip.Tone.Chime, Clip.Praise.entries.random(random), Clip.Find(target)),
+                        play(answer, Clip.Tone.Chime, Clip.Praise.entries.random(random), round.cue.prompt(next.target)),
                         Effect.React(Reaction.Correct),
                     ),
                 )
@@ -144,7 +172,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
             Transition(
                 GameState(round.copy(misses = round.misses + 1), shown = letter),
                 listOf(
-                    play(Clip.Name(letter), Clip.Tone.Boop, Clip.Find(round.target)),
+                    play(Clip.Name(letter), Clip.Tone.Boop, round.cue.prompt(round.target)),
                     Effect.React(Reaction.Wrong),
                 ),
             )
@@ -156,7 +184,7 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
             val advanced = Round.AbcOrder(done = round.done + 1)
             val next = GameState(advanced, shown = letter)
             if (advanced.next == null) {
-                party(next, letter, Reaction.Correct)
+                party(next, Clip.Name(letter), Reaction.Correct)
             } else {
                 Transition(next, listOf(play(Clip.Name(letter), Clip.Tone.Chime), Effect.React(Reaction.Correct)))
             }
@@ -172,10 +200,10 @@ private fun press(round: Round, letter: Letter, random: Random): Transition = wh
     }
 }
 
-private fun party(state: GameState, letter: Letter, reaction: Reaction) = Transition(
+private fun party(state: GameState, answer: Clip, reaction: Reaction) = Transition(
     state.copy(phase = Phase.Celebrating),
     listOf(
-        play(Clip.Name(letter), Clip.Tone.Fanfare, Clip.Line.YouDidIt),
+        play(answer, Clip.Tone.Fanfare, Clip.Line.YouDidIt),
         Effect.React(reaction),
         Effect.Celebrate,
     ),
