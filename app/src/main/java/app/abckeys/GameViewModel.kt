@@ -36,6 +36,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         onClipStarted = { onEvent(GameEvent.ClipStarted(it)) },
         onReady = { onEvent(GameEvent.ModeChosen(Mode.Explore)) },
     )
+    private var speech: Job? = null
     private var celebration: Job? = null
 
     fun onEvent(event: GameEvent) {
@@ -45,12 +46,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun run(effect: Effect) = when (effect) {
-        is Effect.Play -> sounds.play(effect.clips)
+        is Effect.Play -> speech = sounds.play(effect.clips)
         is Effect.React -> _pulse.update { Pulse(effect.reaction, it.seq + 1) }
         Effect.Celebrate -> {
             celebration?.cancel()
             celebration = viewModelScope.launch {
                 delay(CELEBRATION_MS)
+                speech?.join()
                 onEvent(GameEvent.CelebrationFinished)
             }
         }
@@ -59,6 +61,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() = sounds.release()
 
     companion object {
+        /** The shortest party. It lasts longer when its clips do, so the next prompt never cuts off "You did it!". */
         const val CELEBRATION_MS = 4000L
     }
 }

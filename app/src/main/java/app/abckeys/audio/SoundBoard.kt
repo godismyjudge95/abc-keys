@@ -52,10 +52,11 @@ class SoundBoard(
         }
     }
 
-    fun play(clips: List<Clip>) {
+    /** Returns the queue's job, which completes after the last clip and its gap, or when a later [play] cuts it off. */
+    fun play(clips: List<Clip>): Job {
         queue?.cancel()
         pool.stop(stream)
-        queue = scope.launch {
+        return scope.launch {
             for (clip in clips) {
                 val sample = samples[clip] ?: continue
                 stream = pool.play(sample.soundId, 1f, 1f, 1, 0, 1f)
@@ -63,7 +64,7 @@ class SoundBoard(
                 onClipStarted(clip)
                 delay(sample.durationMs + GAP_MS)
             }
-        }
+        }.also { queue = it }
     }
 
     fun release() {
