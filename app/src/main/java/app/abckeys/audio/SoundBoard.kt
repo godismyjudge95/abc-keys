@@ -36,6 +36,7 @@ class SoundBoard(
     private var samples: Map<Clip, Sample> = emptyMap()
     private var queue: Job? = null
     private var stream = 0
+    private var muted = false
 
     init {
         val allLoaded = CompletableDeferred<Unit>()
@@ -52,12 +53,15 @@ class SoundBoard(
         }
     }
 
-    /** Returns the queue's job, which completes after the last clip and its gap, or when a later [play] cuts it off. */
+    /**
+     * Returns the queue's job, which completes after the last clip and its gap, or when a later [play] or [mute]
+     * cuts it off. While muted it plays nothing and completes at once.
+     */
     fun play(clips: List<Clip>): Job {
-        queue?.cancel()
-        pool.stop(stream)
+        stop()
         return scope.launch {
             for (clip in clips) {
+                if (muted) break
                 val sample = samples[clip] ?: continue
                 stream = pool.play(sample.soundId, 1f, 1f, 1, 0, 1f)
                 Log.d(TAG, "play ${clip.rawName} ${sample.durationMs} ms")
@@ -65,6 +69,21 @@ class SoundBoard(
                 delay(sample.durationMs + GAP_MS)
             }
         }.also { queue = it }
+    }
+
+    /** Cuts off the queue and drops every [play] until [unmute]. */
+    fun mute() {
+        muted = true
+        stop()
+    }
+
+    fun unmute() {
+        muted = false
+    }
+
+    private fun stop() {
+        queue?.cancel()
+        pool.stop(stream)
     }
 
     fun release() {
