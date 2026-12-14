@@ -1,0 +1,31 @@
+name: abc_keys
+description: "Kids learn letters with a keyboard."
+publish_to: 'none'
+version: 2.0.0+3
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_soloud: ^5.5.2
+  rive: ^0.14.11
+  shared_preferences: ^2.5.3
+  web: ^1.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/owly.riv
+    - assets/audio/
+    - assets/pictures/
+  fonts:
+    - family: Fredoka
+      fonts:
+        - asset: assets/fonts/fredoka.ttf
+          weight: 700

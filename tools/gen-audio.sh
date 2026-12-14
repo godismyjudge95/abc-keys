@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates shared/res/raw/*.wav: spoken clips from tools/clips.tsv, plus the tones below.
+# Regenerates assets/audio/*.wav: spoken clips from tools/clips.tsv, plus the tones below.
 # File names must match Clip.rawName; ClipFilesTest checks that.
 #
 # ENGINE picks the speech source. An engine is two functions:
@@ -14,7 +14,7 @@ ENGINE="${ENGINE:-files}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VOICE_DIR="${VOICE_DIR:-$ROOT/voice/candy}"
 MANIFEST="$ROOT/tools/clips.tsv"
-OUT="$ROOT/shared/res/raw"
+OUT="$ROOT/assets/audio"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"

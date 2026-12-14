@@ -1,4 +1,4 @@
-# Spoken clips: file name (res/raw/<name>.wav) TAB text. {X} marks letter X, said as its name only.
+# Spoken clips: file name (assets/audio/<name>.wav) TAB text. {X} marks letter X, said as its name only.
 name_a	{A}
 name_b	{B}
 name_c	{C}

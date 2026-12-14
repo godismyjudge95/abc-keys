@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="description" content="Kids learn letters with a keyboard.">
+  <meta name="theme-color" content="#BFE9FF">
+  <title>ABC Keys</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    /* The same bar the app shows while it loads its sounds, at the same place and scale, so the two read as one. */
+    html, body { margin: 0; height: 100%; background: linear-gradient(#BFE9FF, #FFF1C9); }
+    #loading { --dp: min(100vw / 846, 100vh / 411); position: fixed; inset: 0; display: grid; place-items: center; }
+    #loading div { width: calc(360 * var(--dp)); height: calc(28 * var(--dp)); padding: calc(5 * var(--dp));
+      box-sizing: border-box; background: #fff; border-radius: calc(14 * var(--dp));
+      box-shadow: 0 calc(2 * var(--dp)) calc(6 * var(--dp)) rgba(0, 0, 0, .22); }
+    #loading span { display: block; height: 100%; width: 4%; background: #FFC83D; border-radius: calc(9 * var(--dp));
+      animation: fill 10s cubic-bezier(.1, .7, .3, 1) forwards; }
+    @keyframes fill { to { width: 10%; } }
+  </style>
+  <script src="assets/packages/flutter_soloud/web/init_soloud.js" defer></script>
+</head>
+<body>
+  <div id="loading" aria-label="Loading"><div><span></span></div></div>
+  <script>
+    window.addEventListener('flutter-first-frame', () => document.getElementById('loading').remove());
+    // The browser plays sound only after the person does something. flutter_soloud's audio library starts it on a click
+    // or a touch; a child often types first, so a key press starts it too.
+    window.addEventListener('keydown', () => window.miniaudio?.unlock(), true);
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
