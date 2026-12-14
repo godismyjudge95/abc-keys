@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:rive/rive.dart' as rive;
 
@@ -13,33 +15,40 @@ class StartScreen extends StatelessWidget {
   final ValueChanged<Mode> onModeChosen;
   final VoidCallback onOwlTapped;
 
+  /// The width of a button column on the S8. A taller screen gives the owl more height, not the buttons less width.
+  static const _columnWidth = 200.0;
+  static const _gap = 16.0;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(16),
-    child: Row(
-      children: [
-        Expanded(child: _column(Mode.values.sublist(0, 2))),
-        const SizedBox(width: 16),
-        AspectRatio(
-          aspectRatio: 1,
-          child: LayoutBuilder(
-            builder: (context, slot) => Transform.translate(
-              // Moves the slot right by the character's lean, so the owl itself is centered.
-              offset: Offset(slot.maxWidth * Character.lean, 0),
-              child: Owl(file: owl, mood: Mood.wave, onTap: onOwlTapped),
+    padding: const EdgeInsets.all(_gap),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final owlSize = min(box.maxHeight, box.maxWidth - 2 * (_columnWidth + _gap));
+        return Row(
+          children: [
+            Expanded(child: _column(Mode.values.sublist(0, 2))),
+            const SizedBox(width: _gap),
+            SizedBox.square(
+              dimension: owlSize,
+              child: Transform.translate(
+                // Moves the slot right by the character's lean, so the owl itself is centered.
+                offset: Offset(owlSize * Character.lean, 0),
+                child: Owl(file: owl, mood: Mood.wave, onTap: onOwlTapped),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(child: _column(Mode.values.sublist(2))),
-      ],
+            const SizedBox(width: _gap),
+            Expanded(child: _column(Mode.values.sublist(2))),
+          ],
+        );
+      },
     ),
   );
 
   Widget _column(List<Mode> modes) => Column(
     children: [
       for (final (i, mode) in modes.indexed) ...[
-        if (i > 0) const SizedBox(height: 16),
+        if (i > 0) const SizedBox(height: _gap),
         Expanded(
           child: SizedBox(
             width: double.infinity,
