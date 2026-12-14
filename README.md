@@ -41,7 +41,7 @@ python3 -m http.server 8765 -d web/build/dist/js/productionExecutable
 web/e2e/play-through.sh          # plays every mode in agent-browser and checks what the game says and shows
 ```
 
-Deploy with `web/deploy.sh`. It builds the app and copies it with rsync to the static site on the CloudPanel VM (10.0.5.20, SSH as root). Nginx Proxy Manager host 35 sends `abc.woven.family` to `http://10.0.5.20:8080` with the Cloudflare Origin certificate (id 38). Cloudflare has a proxied CNAME `abc` to `home.woven.family`.
+Deploy with `web/deploy.sh`. It builds the app and copies it with rsync to the static site on the CloudPanel VM (10.0.5.20, SSH as root). Nginx Proxy Manager host 35 sends `abc.woven.family` to `https://10.0.5.20:443` with the Cloudflare Origin certificate (id 38). Its advanced config sends the site name in TLS (`proxy_ssl_server_name`), because the static site has no port 8080 as the PHP sites do, and sets `application/wasm` on `.wasm` files, which the VM's nginx does not know. Cloudflare has a proxied CNAME `abc` to `home.woven.family`.
 
 The site was made once on the VM:
 
