@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.util.Log
 import app.abckeys.game.Clip
+import app.abckeys.game.Timing
 import app.abckeys.game.rawName
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -66,7 +67,7 @@ class SoundBoard(
                 stream = pool.play(sample.soundId, 1f, 1f, 1, 0, 1f)
                 Log.d(TAG, "play ${clip.rawName} ${sample.durationMs} ms")
                 onClipStarted(clip)
-                delay(sample.durationMs + GAP_MS)
+                delay(sample.durationMs + Timing.GAP_MS)
             }
         }.also { queue = it }
     }
@@ -100,6 +101,5 @@ class SoundBoard(
 
     private companion object {
         const val TAG = "SoundBoard"
-        const val GAP_MS = 450L
     }
 }

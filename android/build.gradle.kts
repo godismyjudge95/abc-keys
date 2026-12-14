@@ -32,6 +32,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    sourceSets {
+        getByName("main").res.srcDir("../shared/res")
+    }
+
     buildFeatures {
         compose = true
     }
@@ -42,6 +46,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":game"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)

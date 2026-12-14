@@ -15,7 +15,7 @@ class WordTest {
     fun `every word has a different picture file`() {
         val pictures = Letter.all.map { it.word.picture }
         assertEquals(pictures.size, pictures.toSet().size)
-        val missing = pictures.filter { !File("src/main/res/drawable-nodpi/$it.png").isFile }
+        val missing = pictures.filter { !File("../shared/res/drawable-nodpi/$it.png").isFile }
         assertEquals(emptyList<String>(), missing)
     }
 

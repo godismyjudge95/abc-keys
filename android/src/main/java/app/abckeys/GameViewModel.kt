@@ -10,6 +10,7 @@ import app.abckeys.game.Effect
 import app.abckeys.game.GameEvent
 import app.abckeys.game.GameState
 import app.abckeys.game.Reaction
+import app.abckeys.game.Timing
 import app.abckeys.game.nextHello
 import app.abckeys.game.reduce
 import app.abckeys.game.welcome
@@ -70,7 +71,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         Effect.Settle -> {
             quiet?.cancel()
             quiet = viewModelScope.launch {
-                delay(QUIET_MS)
+                delay(Timing.QUIET_MS)
                 speech?.join()
                 onEvent(GameEvent.Settled)
             }
@@ -79,14 +80,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             idle?.cancel()
             idle = viewModelScope.launch {
                 speech?.join()
-                delay(IDLE_MS)
+                delay(Timing.IDLE_MS)
                 onEvent(GameEvent.Idle)
             }
         }
         Effect.Celebrate -> {
             celebration?.cancel()
             celebration = viewModelScope.launch {
-                delay(CELEBRATION_MS)
+                delay(Timing.CELEBRATION_MS)
                 speech?.join()
                 onEvent(GameEvent.CelebrationFinished)
             }
@@ -105,14 +106,5 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             val last = prefs.getString(LAST_HELLO, null)?.let { saved -> Clip.Hello.entries.find { it.name == saved } }
             return nextHello(last, Random.Default).also { prefs.edit().putString(LAST_HELLO, it.name).apply() }
         }
-
-        /** The shortest party. It lasts longer when its clips do, so the play-again question never cuts off the party line. */
-        const val CELEBRATION_MS = 4000L
-
-        /** The pause in presses before the next prompt. The prompt also waits for the answer to end. */
-        const val QUIET_MS = 1500L
-
-        /** The time with no press after a prompt ends before the hint shows more. */
-        const val IDLE_MS = 8000L
     }
 }

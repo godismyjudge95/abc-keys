@@ -27,7 +27,7 @@ class WavTest {
 
     @Test
     fun `every letter clip has a real length`() {
-        val raw = File("src/main/res/raw")
+        val raw = File("../shared/res/raw")
         val names = raw.listFiles { f -> f.name.startsWith("name_") }!!
         assertEquals(26, names.size)
         for (file in names) {

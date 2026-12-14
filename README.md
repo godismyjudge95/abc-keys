@@ -8,12 +8,12 @@ The app opens on a start screen. Owlivia the owl waves between four mode buttons
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r android/build/outputs/apk/debug/android-debug.apk
 ```
 
 ## Sounds
 
-`tools/clips.tsv` lists every spoken clip. `voice/candy/` holds one recording per clip, `<name>.mp3`. `tools/gen-audio.sh` converts each recording to `app/src/main/res/raw/<name>.wav` (PCM, mono, 22050 Hz, silence trimmed) and writes the three tones:
+`tools/clips.tsv` lists every spoken clip. `voice/candy/` holds one recording per clip, `<name>.mp3`. `tools/gen-audio.sh` converts each recording to `shared/res/raw/<name>.wav` (PCM, mono, 22050 Hz, silence trimmed) and writes the three tones:
 
 ```sh
 tools/gen-audio.sh                                    # recordings from voice/candy
@@ -25,7 +25,7 @@ To add a clip, add a line to `tools/clips.tsv`, put its recording in `voice/cand
 
 ## Icon
 
-`tools/art/icon/` holds the two 1024 px layers of the adaptive launcher icon, Owlivia peeking over A B C blocks on a sky gradient. `tools/gen-icon.sh` resizes them into `app/src/main/res/mipmap-<density>/` (needs `cwebp`):
+`tools/art/icon/` holds the two 1024 px layers of the adaptive launcher icon, Owlivia peeking over A B C blocks on a sky gradient. `tools/gen-icon.sh` resizes them into `android/src/main/res/mipmap-<density>/` (needs `cwebp`):
 
 ```sh
 tools/gen-icon.sh

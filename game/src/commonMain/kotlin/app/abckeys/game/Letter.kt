@@ -1,5 +1,7 @@
 package app.abckeys.game
 
+import kotlin.jvm.JvmInline
+
 @JvmInline
 value class Letter private constructor(val char: Char) {
     val index: Int get() = char - 'A'
