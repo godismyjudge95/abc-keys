@@ -3,7 +3,7 @@
 # every file comes from the site, the first key starts the sound, real sound comes out after a key and stops again,
 # and the keys the game keeps do not reach the browser. It saves a screenshot of each screen to $OUT for a look.
 # The game's rules and timing are covered by `flutter test`.
-# Usage: e2e/web-smoke.sh [url]   (default http://127.0.0.1:8767/, e.g. python3 -m http.server -d build/site 8767)
+# Usage: e2e/web-smoke.sh [url]   (default http://127.0.0.1:8767/, as tools/serve-web.py serves it)
 set -euo pipefail
 
 URL="${1:-http://127.0.0.1:8767/}"

@@ -15,7 +15,7 @@ class StartScreen extends StatelessWidget {
   final ValueChanged<Mode> onModeChosen;
   final VoidCallback onOwlTapped;
 
-  /// The width of a button column on the S8. A taller screen gives the owl more height, not the buttons less width.
+  /// The width of a button column at the design size. A taller screen gives the owl more height, not the buttons less width.
   static const _columnWidth = 200.0;
   static const _gap = 16.0;
 

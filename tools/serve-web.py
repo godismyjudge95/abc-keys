@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serves build/site on http://127.0.0.1:8767 with the same cross-origin isolation headers as the live site."""
+"""Serves build/site on http://127.0.0.1:8767 with the same cross-origin isolation headers as a production server should send."""
 import functools
 import http.server
 import pathlib

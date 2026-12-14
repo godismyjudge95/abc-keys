@@ -27,7 +27,7 @@ android {
 
     buildTypes {
         release {
-            // Internal app, never published: the debug key lets a release build install over a debug one.
+            // The local debug key, so anyone can build and sideload a release build without a keystore. Not for a store.
             signingConfig = signingConfigs.getByName("debug")
         }
     }

@@ -30,7 +30,7 @@ class _Particle {
   double age = 0;
 }
 
-/// Confetti and sparkles share one simulation. Its numbers are in Galaxy S8 pixels; [_px] turns them into logical
+/// Confetti and sparkles share one simulation. Its numbers are in design pixels; [_px] turns them into logical
 /// pixels, so a burst looks the same on the phone and on any scaled screen.
 class ParticleField extends ChangeNotifier {
   ParticleField([Random? random]) : _random = random ?? Random();
