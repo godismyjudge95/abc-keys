@@ -81,5 +81,9 @@ The layout is designed for a phone in landscape, 846 by 411 logical pixels. `Sta
 
 - Owl: [Owly, interactive owl mascot with 10 moods](https://rive.app/community/files/29300-55492-owly-interactive-owl-mascot-with-10-moods/) by charmotion, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app calls her Owlivia, and the launcher icon draws her. See `third_party/owly/NOTICE`.
 - Pictures: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT License (`third_party/fluentui-emoji/LICENSE`).
-- Voice: generated with [ElevenLabs](https://elevenlabs.io), voice "Candy - Young and Sweet". The voice clips are not covered by the code license. See `voice/NOTICE`.
+- Voice: generated with [ElevenLabs](https://elevenlabs.io), voice "Candy - Young and Sweet". Free-plan output: the voice clips are for non-commercial use only and are not covered by the code license. See `voice/NOTICE`.
 - Font: [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka), SIL Open Font License 1.1 (`third_party/fredoka/OFL.txt`).
+
+## License
+
+The code is under the [MIT License](LICENSE). The owl, the voice clips, the pictures and the font keep their own terms, listed in `LICENSE` and in the credits above.
