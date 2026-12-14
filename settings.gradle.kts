@@ -26,4 +26,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "abc-keys"
-include(":game", ":android")
+include(":game", ":android", ":web")
