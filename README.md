@@ -49,13 +49,13 @@ Build and try it:
 
 ```sh
 tools/build-web.sh                             # build/site
-python3 -m http.server 8767 -d build/site
+tools/serve-web.py                             # http://127.0.0.1:8767, with the isolation headers
 e2e/web-smoke.sh                               # checks files, sound and keys in agent-browser, saves screenshots
 ```
 
 `tools/build-web.sh` serves every file from the site itself, with no CDN: Flutter's CanvasKit (`--no-web-resources-cdn`), and Rive's wasm runtime, which it copies from the npm package `@rive-app/flutter-native-wasm` at the version the locked `rive_native` asks for. Every file but `index.html` goes under `v/<commit>/`, so no cache mixes two builds.
 
-Deploy with `tools/deploy-web.sh`. It builds the app and copies it with rsync to the static site on the CloudPanel VM (10.0.5.20, SSH as root). Nginx Proxy Manager host 35 sends `abc.woven.family` to `https://10.0.5.20:443` with the Cloudflare Origin certificate (id 38). Its advanced config sends the site name in TLS (`proxy_ssl_server_name`), because the static site has no port 8080 as the PHP sites do, and sets `application/wasm` on `.wasm` files, which the VM's nginx does not know. Cloudflare has a proxied CNAME `abc` to `home.woven.family`.
+Deploy with `tools/deploy-web.sh`. It builds the app and copies it with rsync to the static site on the CloudPanel VM (10.0.5.20, SSH as root). Nginx Proxy Manager host 35 sends `abc.woven.family` to `https://10.0.5.20:443` with the Cloudflare Origin certificate (id 38). Its advanced config sends the site name in TLS (`proxy_ssl_server_name`), because the static site has no port 8080 as the PHP sites do, sets `application/wasm` on `.wasm` files, which the VM's nginx does not know, and sends the two cross-origin isolation headers (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`) with `more_set_headers`. On an isolated page flutter_soloud mixes the sound on an audio thread. Without them it mixes on the main thread, and a slow frame cuts the sound. The headers use `more_set_headers` because NPM's own `location /` has an `add_header`, and nginx then drops every `add_header` from the server level. Cloudflare has a proxied CNAME `abc` to `home.woven.family`.
 
 The site was made once on the VM:
 
