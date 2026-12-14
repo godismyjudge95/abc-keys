@@ -42,7 +42,9 @@ echo "$PROBE" > "$OUT/probe.js"
 agent-browser close >/dev/null 2>&1 || true
 agent-browser --init-script "$OUT/probe.js" set viewport 1280 720 >/dev/null
 agent-browser open "$URL" >/dev/null
-for _ in $(seq 60); do [ "$(js 'window.miniaudio?.devices?.length ?? 0')" -ge 1 ] 2>/dev/null && break; sleep 0.5; done
+# Ready once every clip has downloaded; the game then needs a moment to decode the last ones.
+ready='performance.getEntriesByType("resource").filter(e => e.name.endsWith(".wav")).length'
+for _ in $(seq 120); do [ "$(js "$ready")" -ge 142 ] 2>/dev/null && break; sleep 0.5; done
 sleep 2
 shot start
 
