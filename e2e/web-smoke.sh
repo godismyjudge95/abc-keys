@@ -50,6 +50,8 @@ shot start
 
 check "every file comes from the site" \
   "$(js 'performance.getEntriesByType("resource").filter(e => !e.name.startsWith(location.origin)).length')" 0
+# Without isolation flutter_soloud mixes on the main thread, and a busy frame cuts the sound.
+check "the page is cross-origin isolated" "$(js 'crossOriginIsolated')" true
 check "the sound waits for the first key" "$(js 'window.miniaudio.devices[0].webaudio.state')" suspended
 
 agent-browser press m >/dev/null
