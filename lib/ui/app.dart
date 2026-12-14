@@ -9,7 +9,7 @@ import '../game/game.dart';
 import '../game/letter.dart';
 import '../game_controller.dart';
 import '../keys.dart';
-import '../platform/full_screen.dart';
+import '../platform/browser.dart';
 import 'game_screen.dart';
 import 'mode_button.dart';
 import 'owl.dart';
@@ -111,7 +111,17 @@ class _RootState extends State<_Root> {
                     ? _Loading(progress: _progress)
                     : ListenableBuilder(listenable: game, builder: (context, _) => _screen(game, owl)),
               ),
-              if (FullScreen.available) const Positioned(top: 6, right: 6, child: _FullScreenButton()),
+              if (Browser.available) ...[
+                const Positioned(top: 6, right: 6, child: _FullScreenButton()),
+                // Only on the start screen, where a grown-up picks the mode: a child at play cannot open tabs.
+                if (game != null)
+                  ListenableBuilder(
+                    listenable: game,
+                    builder: (context, _) => game.state.phase is Welcome
+                        ? const Positioned(top: 6, left: 0, right: 0, child: Center(child: _AppLink()))
+                        : const SizedBox.shrink(),
+                  ),
+              ],
             ],
           );
         },
@@ -197,6 +207,69 @@ class _TurnIcon extends CustomPainter {
 }
 
 /// Four corner marks, as in a video player's full screen button.
+/// A link to the Android app's latest release.
+class _AppLink extends StatelessWidget {
+  const _AppLink();
+
+  static const url = 'https://github.com/godismyjudge95/abc-keys/releases/latest';
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    link: true,
+    label: 'Get the Android app',
+    child: MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () => Browser.open(url),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: Palette.white.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox.square(dimension: 20, child: CustomPaint(painter: _DownloadIcon())),
+              const SizedBox(width: 8),
+              Label('Get the Android app', size: 18, color: Palette.ink.withValues(alpha: 0.8)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _DownloadIcon extends CustomPainter {
+  const _DownloadIcon();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Palette.ink.withValues(alpha: 0.7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final w = size.width;
+    final h = size.height;
+    canvas.drawLine(Offset(w / 2, h * 0.1), Offset(w / 2, h * 0.62), paint);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.25, h * 0.4)
+        ..lineTo(w / 2, h * 0.65)
+        ..lineTo(w * 0.75, h * 0.4),
+      paint,
+    );
+    canvas.drawLine(Offset(w * 0.15, h * 0.9), Offset(w * 0.85, h * 0.9), paint);
+  }
+
+  @override
+  bool shouldRepaint(_DownloadIcon old) => false;
+}
+
 class _FullScreenButton extends StatelessWidget {
   const _FullScreenButton();
 
@@ -204,7 +277,7 @@ class _FullScreenButton extends StatelessWidget {
   Widget build(BuildContext context) => MouseRegion(
     cursor: SystemMouseCursors.click,
     child: GestureDetector(
-      onTap: FullScreen.toggle,
+      onTap: Browser.toggleFullScreen,
       child: Container(
         width: 44,
         height: 44,
