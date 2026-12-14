@@ -1,0 +1,10 @@
+assets/owly.riv is "Owly - interactive owl mascot with 10 moods" by charmotion,
+from https://rive.app/community/files/29300-55492-owly-interactive-owl-mascot-with-10-moods/
+under the Creative Commons Attribution 4.0 International license (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+The file is used unchanged. The app calls the character "Owlivia".
+
+Adapted from it, under the same license: the launcher icon layers in
+tools/art/icon/ and the icons made from them (android/app/src/main/res/mipmap-*/
+and web/favicon.png, web/icons/), which draw the owl over letter blocks.

@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
-/// The game is laid out for the Galaxy S8 in landscape, 846 by 411 logical pixels. On any other screen the layout keeps
+/// The game is designed at 846 by 411 logical pixels, a phone in landscape. On any other screen the layout keeps
 /// those proportions: it is laid out at a size with the same shortest fit and scaled to fill the screen.
 class Stage extends StatelessWidget {
   const Stage({super.key, required this.child});

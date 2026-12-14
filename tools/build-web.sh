@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the web game into build/site, with every file it loads served from the site itself: no CDN.
 # Rive's web runtime is not in its Dart package, so this copies it from the npm package of the version that the
-# locked rive_native asks for. Every file but index.html is under v/<commit>/, so a browser or Cloudflare cache never
+# locked rive_native asks for. Every file but index.html is under v/<commit>/, so a browser or CDN cache never
 # mixes two builds. (Flutter's --web-content-hash would do this too, but it renames flutter_soloud's own files, which
 # its loader then cannot find.)
 set -euo pipefail
@@ -13,7 +13,7 @@ cd "$ROOT"
 
 flutter pub get >/dev/null
 NATIVE="$(dart pub deps --json | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "rive_native"))')"
-WASM_VERSION="$(sed -n "s/^const wasmVersion = '\(.*\)';/\1/p" "$HOME/.pub-cache/hosted/pub.dev/rive_native-$NATIVE/lib/src/wasm_version.dart")"
+WASM_VERSION="$(sed -n "s/^const wasmVersion = '\(.*\)';/\1/p" "${PUB_CACHE:-$HOME/.pub-cache}/hosted/pub.dev/rive_native-$NATIVE/lib/src/wasm_version.dart")"
 RIVE="rive/$WASM_VERSION/"
 
 flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --base-href "/v/$COMMIT/" \
