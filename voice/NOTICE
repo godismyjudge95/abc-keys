@@ -1,7 +1,9 @@
 The recordings in voice/candy/ and the clips made from them in assets/audio/
 (every file except tone_*.wav) were generated with ElevenLabs
-(https://elevenlabs.io), voice "Candy - Young and Sweet".
+(https://elevenlabs.io), voice "Candy - Young and Sweet", on the free plan.
 
-They are not covered by the license of this repository's code. Their use is
-subject to the ElevenLabs terms of service. The tones (assets/audio/tone_*.wav)
-are made by tools/gen-audio.sh and are covered by the code license.
+They are not covered by the license of this repository's code. Free-plan
+output may be used only for non-commercial purposes and must credit
+ElevenLabs. Further use is subject to the ElevenLabs terms of service.
+The tones (assets/audio/tone_*.wav) are made by tools/gen-audio.sh and are
+covered by the code license.
