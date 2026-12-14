@@ -17,6 +17,9 @@ private const val PAD = 0.35
 private const val TRAY_WIDTH = Keyboard.WIDTH - (1 - KEY) + 2 * PAD
 
 private const val EXACT_MS = 600.0
+
+/** How long the keyboard takes to leave; it keeps drawing until then. */
+private const val LEAVE_MS = 500.0
 private const val BREATHE_MS = 750.0
 
 /**
@@ -34,10 +37,15 @@ class KeyHint(parent: Element) {
     private var exact = 0.0
     private var running = false
     private var previous = 0.0
+    private var hiddenAt: Double? = null
 
     fun show(hint: Hint?) {
         element.classList.toggle("shown", hint != null)
-        if (hint == null) return
+        if (hint == null) {
+            if (hiddenAt == null) hiddenAt = window.performance.now()
+            return
+        }
+        hiddenAt = null
         if (hint.letter != last?.letter) {
             area = Keyboard.area(hint.letter)
             exact = 0.0
@@ -57,8 +65,8 @@ class KeyHint(parent: Element) {
         previous = now
         exact = if (target > exact) minOf(target, exact + step) else maxOf(target, exact - step)
         draw(hint, easeInOut(exact), 0.55 + 0.45 * (0.5 - 0.5 * cos(2 * PI * now / (2 * BREATHE_MS))))
-        // Runs on while shown, and a little longer so the leaving keyboard keeps its look.
-        if (element.classList.contains("shown") || element.offsetHeight > 1) {
+        val leftAt = hiddenAt
+        if (leftAt == null || now - leftAt < LEAVE_MS) {
             window.requestAnimationFrame(::frame)
         } else {
             running = false
