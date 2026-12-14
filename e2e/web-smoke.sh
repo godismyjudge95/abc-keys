@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Plays the built web game in a clean Chrome (agent-browser) and checks what a canvas page lets a script see:
+# every file comes from the site, the first key starts the sound, real sound comes out after a key and stops again,
+# and the keys the game keeps do not reach the browser. It saves a screenshot of each screen to $OUT for a look.
+# The game's rules and timing are covered by `flutter test`.
+# Usage: e2e/web-smoke.sh [url]   (default http://127.0.0.1:8767/, e.g. python3 -m http.server -d build/site 8767)
+set -euo pipefail
+
+URL="${1:-http://127.0.0.1:8767/}"
+OUT="${OUT:-$(mktemp -d)}"
+export AGENT_BROWSER_SESSION="${AGENT_BROWSER_SESSION:-abc-keys-smoke}"
+fails=0
+ok() { echo "ok   $1"; }
+fail() { echo "FAIL $1"; fails=$((fails + 1)); }
+check() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1 (got $2, want $3)"; fi; }
+js() { agent-browser eval "$1" | tr -d '"'; }
+shot() { agent-browser screenshot "$OUT/$1.png" >/dev/null; }
+
+# Counts sound by its loudness: every node that plays into the speakers also plays into one analyser.
+PROBE='(() => {
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (target, ...rest) {
+    if (target instanceof AudioDestinationNode) {
+      const ctx = target.context;
+      if (!ctx.__probe) { ctx.__probe = ctx.createAnalyser(); ctx.__probe.fftSize = 2048; window.__probe = ctx.__probe; }
+      connect.call(this, ctx.__probe);
+    }
+    return connect.call(this, target, ...rest);
+  };
+  window.__loud = () => {
+    const a = window.__probe; if (!a) return -1;
+    const buf = new Float32Array(a.fftSize); a.getFloatTimeDomainData(buf);
+    return Math.round(Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length) * 1000);
+  };
+})()'
+loudest() { # the highest loudness seen over $1 seconds
+  js "new Promise(done => { let max = 0; const t = setInterval(() => max = Math.max(max, window.__loud()), 50);
+    setTimeout(() => { clearInterval(t); done(max); }, $1 * 1000); })"
+}
+
+echo "$PROBE" > "$OUT/probe.js"
+agent-browser close >/dev/null 2>&1 || true
+agent-browser --init-script "$OUT/probe.js" set viewport 1280 720 >/dev/null
+agent-browser open "$URL" >/dev/null
+# Ready once every clip has downloaded; the game then needs a moment to decode the last ones.
+ready='performance.getEntriesByType("resource").filter(e => e.name.endsWith(".wav")).length'
+for _ in $(seq 120); do [ "$(js "$ready")" -ge 142 ] 2>/dev/null && break; sleep 0.5; done
+sleep 2
+shot start
+
+check "every file comes from the site" \
+  "$(js 'performance.getEntriesByType("resource").filter(e => !e.name.startsWith(location.origin)).length')" 0
+check "the sound waits for the first key" "$(js 'window.miniaudio.devices[0].webaudio.state')" suspended
+
+agent-browser press m >/dev/null
+sleep 0.3
+check "the first key starts the sound" "$(js 'window.miniaudio.devices[0].webaudio.state')" running
+if [ "$(loudest 1.5)" -gt 5 ]; then ok "a letter key makes a sound"; else fail "a letter key makes a sound"; fi
+shot play-m
+sleep 1
+if [ "$(loudest 1)" -le 1 ]; then ok "the sound stops after the letter's name"; else fail "the sound stops after the letter's name"; fi
+
+before="$(js 'location.href + history.length')"
+for key in Tab Escape Backspace F5 F1 Alt; do agent-browser press "$key" >/dev/null; done
+sleep 0.5
+check "the keys the game keeps do not reach the browser" "$(js 'location.href + history.length')" "$before"
+
+for mode in find:256 abc:421 pictures:585; do
+  agent-browser mouse move 82 "${mode#*:}" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null
+  sleep 3
+  shot "mode-${mode%%:*}"
+done
+agent-browser press q >/dev/null
+sleep 0.4
+shot pictures-wrong
+
+agent-browser set viewport 390 844 >/dev/null
+sleep 1
+shot portrait
+agent-browser close >/dev/null
+
+echo "screenshots in $OUT"
+[ "$fails" -eq 0 ] && echo "all checks passed" || { echo "$fails checks failed"; exit 1; }

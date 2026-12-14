@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads the Pictures mode images listed in tools/pictures.tsv into app/src/main/res/drawable-nodpi.
+# Downloads the Pictures mode images listed in tools/pictures.tsv into assets/pictures.
 # The 3D Fluent Emoji PNGs are 256 px, the largest size the repository has, so they are copied as-is.
 # A row with a third column <art> is redrawn from tools/art/<art>.svg, which places the emoji as emoji.png (needs rsvg-convert).
 set -euo pipefail
@@ -7,7 +7,7 @@ set -euo pipefail
 REPO="https://raw.githubusercontent.com/microsoft/fluentui-emoji"
 COMMIT="${COMMIT:-1ffb34c752ecf5d402f04cfb4b392c77f57c54bc}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$ROOT/app/src/main/res/drawable-nodpi"
+OUT="$ROOT/assets/pictures"
 mkdir -p "$OUT"
 
 while IFS=$'\t' read -r name path art; do
