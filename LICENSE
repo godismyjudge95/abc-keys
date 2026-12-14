@@ -28,4 +28,5 @@ It does not cover these, which keep their own terms:
 - assets/owly.riv and the icons drawn from it: CC BY 4.0, see third_party/owly/NOTICE.
 - voice/candy/ and assets/audio/ (except tone_*.wav): see voice/NOTICE.
 - assets/pictures/: MIT, Microsoft, see third_party/fluentui-emoji/.
+- The Android robot head drawn in lib/ui/app.dart: CC BY 3.0, Google. Android is a trademark of Google LLC.
 - assets/fonts/fredoka.ttf: SIL Open Font License 1.1, see third_party/fredoka/OFL.txt.

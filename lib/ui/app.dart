@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -207,33 +208,49 @@ class _TurnIcon extends CustomPainter {
 }
 
 /// Four corner marks, as in a video player's full screen button.
-/// A link to the Android app's latest release.
+/// Downloads the latest release's APK. tools/release-android.sh keeps its file name the same in every release. It looks
+/// like a store badge, black with a thin grey border, without Google Play's marks: the app is not on Google Play.
 class _AppLink extends StatelessWidget {
   const _AppLink();
 
-  static const url = 'https://github.com/godismyjudge95/abc-keys/releases/latest';
+  static const url = 'https://github.com/godismyjudge95/abc-keys/releases/latest/download/abc-keys.apk';
 
   @override
   Widget build(BuildContext context) => Semantics(
     link: true,
-    label: 'Get the Android app',
+    label: 'Download for Android',
     child: MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: () => Browser.open(url),
         child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          height: 48,
+          padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
           decoration: BoxDecoration(
-            color: Palette.white.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(10),
+            color: const Color(0xFF000000),
+            border: Border.all(color: const Color(0xFFA6A6A6), width: 1),
+            borderRadius: BorderRadius.circular(8),
           ),
-          child: Row(
+          child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox.square(dimension: 20, child: CustomPaint(painter: _DownloadIcon())),
-              const SizedBox(width: 8),
-              Label('Get the Android app', size: 18, color: Palette.ink.withValues(alpha: 0.8)),
+              SizedBox(width: 32, height: 22, child: CustomPaint(painter: _AndroidHead())),
+              SizedBox(width: 10),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Label('DOWNLOAD FOR', size: 10, color: Palette.white),
+                  SizedBox(height: 3),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Label('Android', size: 21, color: Palette.white),
+                      Label('™', size: 9, color: Palette.white),
+                    ],
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -242,32 +259,35 @@ class _AppLink extends StatelessWidget {
   );
 }
 
-class _DownloadIcon extends CustomPainter {
-  const _DownloadIcon();
+/// The Android robot's head, in its official green. The Android robot is reproduced or modified from work created and
+/// shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.
+class _AndroidHead extends CustomPainter {
+  const _AndroidHead();
+
+  static const green = Color(0xFF34A853);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Palette.ink.withValues(alpha: 0.7)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final w = size.width;
-    final h = size.height;
-    canvas.drawLine(Offset(w / 2, h * 0.1), Offset(w / 2, h * 0.62), paint);
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * 0.25, h * 0.4)
-        ..lineTo(w / 2, h * 0.65)
-        ..lineTo(w * 0.75, h * 0.4),
-      paint,
-    );
-    canvas.drawLine(Offset(w * 0.15, h * 0.9), Offset(w * 0.85, h * 0.9), paint);
+    final r = size.width / 2 * 0.86;
+    final center = Offset(size.width / 2, size.height);
+    final fill = Paint()..color = green;
+    canvas.drawArc(Rect.fromCircle(center: center, radius: r), pi, pi, true, fill);
+    final antenna = Paint()
+      ..color = green
+      ..strokeWidth = size.width * 0.06
+      ..strokeCap = StrokeCap.round;
+    for (final angle in [pi * 0.70, pi * 0.30]) {
+      final along = Offset(cos(angle), -sin(angle));
+      canvas.drawLine(center + along * (r * 0.8), center + along * (r * 1.28), antenna);
+    }
+    final eye = Paint()..color = const Color(0xFF000000);
+    for (final x in [-0.42, 0.42]) {
+      canvas.drawCircle(center + Offset(r * x, -r * 0.45), r * 0.1, eye);
+    }
   }
 
   @override
-  bool shouldRepaint(_DownloadIcon old) => false;
+  bool shouldRepaint(_AndroidHead old) => false;
 }
 
 class _FullScreenButton extends StatelessWidget {
