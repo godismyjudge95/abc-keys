@@ -509,6 +509,12 @@ final class LearnerRemoved extends GameEvent {
   const LearnerRemoved();
 }
 
+/// A grown-up held the home button on the game screen: back to the start screen with a new greeting. The round ends,
+/// and its waits come to nothing there. The child who plays stays. No key sends it.
+final class GoHome extends GameEvent {
+  const GoHome();
+}
+
 /// [start] greets a new round after play again.
 enum Reaction { pressed, correct, wrong, start }
 
@@ -606,6 +612,7 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
   },
   ChangeLearner() => _chooseLearner(state, state.round.mode),
   LearnerRemoved() => Transition(state.copyWith(learner: null)),
+  GoHome() => _home(state, random),
   CelebrationFinished() => switch (state) {
     GameState(phase: Phase phase) when phase is! Celebrating => Transition(state),
     GameState(round: ExploreRound()) => Transition(state.copyWith(phase: const Playing())),
@@ -655,6 +662,14 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
     _prompt(state.round).firstOrNull == clip ? state.copyWith(shown: null, pictured: state.round.picture) : state,
   ),
 };
+
+/// The start screen with a new greeting, keeping the child and the phrases said.
+Transition _home(GameState state, Random random) {
+  final hello = nextHello(null, random);
+  return Transition(welcome(hello).copyWith(phrases: state.phrases, learner: state.learner), [
+    _play([hello]),
+  ]);
+}
 
 /// Starts [mode], or first asks who plays when the mode needs a child and none is chosen.
 Transition _begin(GameState state, Mode mode, Random random) {

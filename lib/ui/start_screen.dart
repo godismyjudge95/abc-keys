@@ -1,10 +1,10 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:rive/rive.dart' as rive;
 
 import '../game/mode.dart';
+import 'hold_button.dart';
 import 'mode_button.dart';
 import 'owl.dart';
 import 'theme.dart';
@@ -33,7 +33,11 @@ class StartScreen extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     children: [
       _buttons(),
-      Positioned(left: 2, top: 2, child: _HoldToOpen(onOpen: onGrownUp)),
+      Positioned(
+        left: 2,
+        top: 2,
+        child: HoldButton(label: 'Grown-ups', icon: _Gear.new, onHeld: onGrownUp),
+      ),
     ],
   );
 
@@ -77,54 +81,6 @@ class StartScreen extends StatelessWidget {
   );
 }
 
-/// A faint gear that opens only after [hold] of pressing, so a child's tap does nothing. It fills a ring while held.
-class _HoldToOpen extends StatefulWidget {
-  const _HoldToOpen({required this.onOpen});
-
-  final VoidCallback onOpen;
-
-  static const hold = Duration(seconds: 2);
-
-  @override
-  State<_HoldToOpen> createState() => _HoldToOpenState();
-}
-
-class _HoldToOpenState extends State<_HoldToOpen> with SingleTickerProviderStateMixin {
-  late final AnimationController _held = AnimationController(vsync: this, duration: _HoldToOpen.hold)
-    ..addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _held.value = 0;
-        widget.onOpen();
-      }
-    });
-
-  void _release() => unawaited(_held.animateBack(0, duration: const Duration(milliseconds: 150)));
-
-  @override
-  void dispose() {
-    _held.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'Grown-ups: press and hold',
-    child: Listener(
-      onPointerDown: (_) => unawaited(_held.forward(from: 0)),
-      onPointerUp: (_) => _release(),
-      onPointerCancel: (_) => _release(),
-      child: SizedBox.square(
-        dimension: 32,
-        child: AnimatedBuilder(
-          animation: _held,
-          builder: (context, _) => CustomPaint(painter: _Gear(_held.value)),
-        ),
-      ),
-    ),
-  );
-}
-
 class _Gear extends CustomPainter {
   const _Gear(this.held);
 
@@ -134,7 +90,7 @@ class _Gear extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final r = size.shortestSide / 2;
-    final ink = Paint()..color = Palette.ink.withValues(alpha: 0.3 + 0.5 * held);
+    final ink = Paint()..color = HoldButton.ink(held);
     final teeth = Path();
     for (var i = 0; i < 8; i++) {
       final angle = i * pi / 4;
@@ -147,18 +103,6 @@ class _Gear extends CustomPainter {
       ..drawPath(teeth, ink)
       ..drawCircle(center, r * 0.55, ink)
       ..drawCircle(center, r * 0.22, Paint()..color = Palette.white);
-    if (held > 0) {
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: r * 0.92),
-        -pi / 2,
-        2 * pi * held,
-        false,
-        Paint()
-          ..color = Palette.ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = r * 0.12,
-      );
-    }
   }
 
   @override

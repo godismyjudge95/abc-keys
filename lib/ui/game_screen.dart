@@ -12,6 +12,7 @@ import '../game/mode.dart';
 import '../game/phonics.dart';
 import '../game_controller.dart';
 import '../profiles/profiles.dart';
+import 'hold_button.dart';
 import 'key_hint.dart';
 import 'mode_button.dart';
 import 'owl.dart';
@@ -129,7 +130,11 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
             children: [
               SizedBox(
                 width: 84,
-                child: _ModeRail(current: mode, onModeChosen: (mode) => widget.onEvent(ModeChosen(mode))),
+                child: _ModeRail(
+                  current: mode,
+                  onModeChosen: (mode) => widget.onEvent(ModeChosen(mode)),
+                  onHome: () => widget.onEvent(const GoHome()),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -219,15 +224,19 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   }
 }
 
+/// The mode buttons, under a faint home button that goes back to the start screen after a long press.
 class _ModeRail extends StatelessWidget {
-  const _ModeRail({required this.current, required this.onModeChosen});
+  const _ModeRail({required this.current, required this.onModeChosen, required this.onHome});
 
   final Mode current;
   final ValueChanged<Mode> onModeChosen;
+  final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
+      HoldButton(label: 'Start screen', icon: _House.new, onHeld: onHome),
+      const SizedBox(height: 4),
       for (final (i, mode) in Mode.values.indexed) ...[
         if (i > 0) const SizedBox(height: 8),
         Expanded(
@@ -242,6 +251,32 @@ class _ModeRail extends StatelessWidget {
       ],
     ],
   );
+}
+
+class _House extends CustomPainter {
+  const _House(this.held);
+
+  final double held;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.shortestSide / 32;
+    final ink = Paint()..color = HoldButton.ink(held);
+    canvas
+      ..drawPath(
+        Path()
+          ..moveTo(16 * u, 7 * u)
+          ..lineTo(25 * u, 15 * u)
+          ..lineTo(7 * u, 15 * u)
+          ..close(),
+        ink,
+      )
+      ..drawRect(Rect.fromLTRB(10 * u, 15 * u, 22 * u, 24 * u), ink)
+      ..drawRect(Rect.fromLTRB(14 * u, 18 * u, 18 * u, 24 * u), Paint()..color = Palette.white);
+  }
+
+  @override
+  bool shouldRepaint(_House old) => old.held != held;
 }
 
 final _popSpring = SpringDescription.withDampingRatio(mass: 1, stiffness: 400, ratio: 0.42);

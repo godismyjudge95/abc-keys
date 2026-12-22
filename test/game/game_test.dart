@@ -101,6 +101,30 @@ void main() {
     }
   });
 
+  test('home from any phase of a round goes to the start screen with a greeting, keeps the child, and late waits do '
+      'nothing there', () {
+    const child = Learner('child', Progress(), 1);
+    final finding = start(Mode.findIt).copyWith(learner: child);
+    final settling = finding.press(finding.otherThanTarget()).state;
+    final party = askingToPlayAgain(Mode.findIt).copyWith(phase: const Celebrating());
+    final choosing = start(Mode.sounds);
+    for (final state in [finding, settling, party, askingToPlayAgain(Mode.picture), choosing]) {
+      final t = state.on(const GoHome());
+      final hello = (t.state.phase as Welcome).hello;
+
+      expect(t.state.round, const ExploreRound());
+      expect(t.state.shown, isNull);
+      expect(t.state.learner, state.learner);
+      expect(t.state.phrases, state.phrases);
+      expect(t.effects, [
+        Play([hello]),
+      ]);
+      for (final event in [const Settled(), const Idle(), const CelebrationFinished()]) {
+        expectNoChange(t.state.on(event), t.state, reason: '$event');
+      }
+    }
+  });
+
   test('the next greeting is never the last one, and every greeting comes up', () {
     for (final last in [...Hello.values, null]) {
       final greetings = {for (var i = 0; i < 60; i++) nextHello(last, random)};

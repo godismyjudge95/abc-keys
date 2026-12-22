@@ -80,8 +80,8 @@ for key in Tab Escape Backspace F5 F1 Alt; do agent-browser press "$key" >/dev/n
 sleep 0.5
 check "the keys the game keeps do not reach the browser" "$(js 'location.href + history.length')" "$before"
 
-# The rail's buttons at 1280 by 720, from the top: Play, Find, A to Z, Pictures, Sounds, Spell.
-for mode in find:186 abc:302 pictures:418; do
+# The rail's buttons at 1280 by 720, under the home button: Play, Find, A to Z, Pictures, Sounds, Spell.
+for mode in find:226 abc:333 pictures:440; do
   agent-browser mouse move 82 "${mode#*:}" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null
   sleep 3
   shot "mode-${mode%%:*}"
@@ -91,7 +91,7 @@ sleep 0.4
 shot pictures-wrong
 
 # With no child yet, Sounds and Spell make one and start at once.
-for mode in sounds:534 spell:650; do
+for mode in sounds:547 spell:654; do
   agent-browser mouse move 82 "${mode#*:}" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null
   sleep 3
   shot "mode-${mode%%:*}"
