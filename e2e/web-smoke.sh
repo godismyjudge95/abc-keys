@@ -45,7 +45,11 @@ loudest() { # the highest loudness seen over $1 seconds
 
 echo "$PROBE" > "$OUT/probe.js"
 agent-browser close >/dev/null 2>&1 || true
-agent-browser --init-script "$OUT/probe.js" set viewport 1280 720 >/dev/null
+# Just after a close the browser can fail to start, so it gets a few tries.
+for try in 1 2 3; do
+  agent-browser --init-script "$OUT/probe.js" set viewport 1280 720 >/dev/null && break
+  [ "$try" -lt 3 ] && sleep 2 || exit 1
+done
 agent-browser open "$URL" >/dev/null
 # Ready once every clip has downloaded; the game then needs a moment to decode the last ones.
 ready='performance.getEntriesByType("resource").filter(e => e.name.endsWith(".wav")).length'
@@ -59,10 +63,14 @@ check "every file comes from the site" \
 check "the page is cross-origin isolated" "$(js 'crossOriginIsolated')" true
 check "the sound waits for the first key" "$(js 'window.miniaudio.devices[0].webaudio.state')" suspended
 
+# The letter's name is short and starts within moments of the key, so the page listens from before the key.
+js 'window.__max = 0; window.__listen = setInterval(() => window.__max = Math.max(window.__max, window.__loud()), 50); 1' >/dev/null
 agent-browser press m >/dev/null
-sleep 0.3
-check "the first key starts the sound" "$(js 'window.miniaudio.devices[0].webaudio.state')" running
-if [ "$(loudest 1.5)" -gt 5 ]; then ok "a letter key makes a sound"; else fail "a letter key makes a sound"; fi
+state=suspended
+for _ in $(seq 10); do sleep 0.2; state="$(js 'window.miniaudio.devices[0].webaudio.state')"; [ "$state" = running ] && break; done
+check "the first key starts the sound" "$state" running
+sleep 1
+if [ "$(js 'clearInterval(window.__listen); window.__max')" -gt 5 ]; then ok "a letter key makes a sound"; else fail "a letter key makes a sound"; fi
 shot play-m
 sleep 1
 if [ "$(loudest 1)" -le 1 ]; then ok "the sound stops after the letter's name"; else fail "the sound stops after the letter's name"; fi
