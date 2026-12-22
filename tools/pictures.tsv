@@ -1,4 +1,4 @@
-# Pictures mode: picture name (assets/pictures/<name>.png) TAB path in github.com/microsoft/fluentui-emoji. Names must match Word.picture. Optional third column <art>: redraw from tools/art/<art>.svg.
+# Word pictures (Pictures, Sounds and Spell): picture name (assets/pictures/<name>.png) TAB path in github.com/microsoft/fluentui-emoji. Names must match Word.picture. Optional third column <art>: redraw from tools/art/<art>.svg; the path - means no emoji.
 picture_apple	assets/Red apple/3D/red_apple_3d.png
 picture_banana	assets/Banana/3D/banana_3d.png
 picture_cat	assets/Cat/3D/cat_3d.png
@@ -25,3 +25,51 @@ picture_watermelon	assets/Watermelon/3D/watermelon_3d.png
 picture_x_ray	assets/Bone/3D/bone_3d.png	x-ray
 picture_yo_yo	assets/Yo-yo/3D/yo-yo_3d.png
 picture_zebra	assets/Zebra/3D/zebra_3d.png
+# Sounds key words and Spell words.
+picture_ant	assets/Ant/3D/ant_3d.png
+picture_igloo	-	igloo
+picture_map	assets/World map/3D/world_map_3d.png
+picture_goat	assets/Goat/3D/goat_3d.png
+picture_octopus	assets/Octopus/3D/octopus_3d.png
+picture_egg	assets/Egg/3D/egg_3d.png
+picture_rat	assets/Rat/3D/rat_3d.png
+picture_hat	assets/Top hat/3D/top_hat_3d.png
+picture_bus	assets/Bus/3D/bus_3d.png
+picture_web	assets/Spider web/3D/spider_web_3d.png
+picture_fox	assets/Fox/3D/fox_3d.png
+picture_man	assets/Man/Default/3D/man_3d_default.png
+picture_cap	assets/Billed cap/3D/billed_cap_3d.png
+picture_can	assets/Canned food/3D/canned_food_3d.png
+picture_cup	assets/Hot beverage/3D/hot_beverage_3d.png
+picture_pen	assets/Pen/3D/pen_3d.png
+picture_ten	assets/Keycap 10/3D/keycap_10_3d.png
+picture_duck	assets/Duck/3D/duck_3d.png
+picture_rock	assets/Rock/3D/rock_3d.png
+picture_sock	assets/Socks/3D/socks_3d.png
+picture_bed	assets/Bed/3D/bed_3d.png
+picture_bat	assets/Bat/3D/bat_3d.png
+picture_hut	assets/Hut/3D/hut_3d.png
+picture_leg	assets/Leg/Default/3D/leg_3d_default.png
+picture_bug	assets/Bug/3D/bug_3d.png
+picture_bell	assets/Bell/3D/bell_3d.png
+picture_ox	assets/Ox/3D/ox_3d.png
+picture_ship	assets/Ship/3D/ship_3d.png
+picture_shell	assets/Spiral shell/3D/spiral_shell_3d.png
+picture_chick	assets/Baby chick/3D/baby_chick_3d.png
+picture_bath	assets/Bathtub/3D/bathtub_3d.png
+picture_ring	assets/Ring/3D/ring_3d.png
+picture_milk	assets/Glass of milk/3D/glass_of_milk_3d.png
+picture_tent	assets/Tent/3D/tent_3d.png
+picture_nest	assets/Nest with eggs/3D/nest_with_eggs_3d.png
+picture_frog	assets/Frog/3D/frog_3d.png
+picture_crab	assets/Crab/3D/crab_3d.png
+picture_drum	assets/Drum/3D/drum_3d.png
+# Children's animals on the who-is-playing and grown-up screens. Names must match Avatar.picture.
+avatar_fox	assets/Fox/3D/fox_3d.png
+avatar_panda	assets/Panda/3D/panda_3d.png
+avatar_frog	assets/Frog/3D/frog_3d.png
+avatar_unicorn	assets/Unicorn/3D/unicorn_3d.png
+avatar_rabbit	assets/Rabbit face/3D/rabbit_face_3d.png
+avatar_penguin	assets/Penguin/3D/penguin_3d.png
+avatar_tiger	assets/Tiger face/3D/tiger_face_3d.png
+avatar_bear	assets/Bear/3D/bear_3d.png

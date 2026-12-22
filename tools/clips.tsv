@@ -138,3 +138,156 @@ start_lets_go	Let's go!
 hello_pick_a_game	Hi! I'm Owlivia! Pick a game, or press a letter to start!
 hello_choose_a_game	Hi there! I'm Owlivia the owl! Choose a game, or press any letter to play!
 hello_get_started	Hello! I'm Owlivia! Pick a game, or press a key to get started!
+# Sounds and Spell. sound_<sound>: the sound alone, short, with no "uh" after a stop. These texts are drafts for macOS say.
+sound_s	sss
+sound_a	aah
+sound_t	tuh
+sound_p	puh
+sound_i	ih
+sound_n	nnn
+sound_m	mmm
+sound_d	duh
+sound_g	guh
+sound_o	aw
+sound_k	kuh
+sound_e	eh
+sound_u	uh
+sound_r	rrr
+sound_h	huh
+sound_b	buh
+sound_f	fff
+sound_l	lll
+sound_j	juh
+sound_v	vvv
+sound_w	wuh
+sound_ks	kss
+sound_y	yuh
+sound_z	zzz
+sound_kw	kwuh
+sound_sh	shhh
+sound_ch	chuh
+sound_th	thh
+sound_ng	nng
+says_a	{A} says
+says_b	{B} says
+says_c	{C} says
+says_d	{D} says
+says_e	{E} says
+says_f	{F} says
+says_g	{G} says
+says_h	{H} says
+says_i	{I} says
+says_j	{J} says
+says_k	{K} says
+says_l	{L} says
+says_m	{M} says
+says_n	{N} says
+says_o	{O} says
+says_p	{P} says
+says_q	{Q} says
+says_r	{R} says
+says_s	{S} says
+says_t	{T} says
+says_u	{U} says
+says_v	{V} says
+says_w	{W} says
+says_x	{X} says
+says_y	{Y} says
+says_z	{Z} says
+ask_sound_which	Which letter says
+ask_sound_find	Find the letter that says
+new_letter	Here is a new letter!
+who_is_playing	Who is playing?
+say_ant	Ant!
+say_bus	Bus!
+say_cat	Cat!
+say_dog	Dog!
+say_egg	Egg!
+say_fish	Fish!
+say_goat	Goat!
+say_hat	Hat!
+say_igloo	Igloo!
+say_jellyfish	Jellyfish!
+say_kite	Kite!
+say_lion	Lion!
+say_map	Map!
+say_nose	Nose!
+say_octopus	Octopus!
+say_pig	Pig!
+say_queen	Queen!
+say_rat	Rat!
+say_sun	Sun!
+say_turtle	Turtle!
+say_umbrella	Umbrella!
+say_violin	Violin!
+say_web	Web!
+say_fox	Fox!
+say_yo_yo	Yo-yo!
+say_zebra	Zebra!
+say_man	Man!
+say_cap	Cap!
+say_can	Can!
+say_cup	Cup!
+say_pen	Pen!
+say_ten	Ten!
+say_duck	Duck!
+say_rock	Rock!
+say_sock	Sock!
+say_bed	Bed!
+say_bat	Bat!
+say_hut	Hut!
+say_leg	Leg!
+say_bug	Bug!
+say_bell	Bell!
+say_ox	Ox!
+say_ship	Ship!
+say_shell	Shell!
+say_chick	Chick!
+say_bath	Bath!
+say_ring	Ring!
+say_milk	Milk!
+say_tent	Tent!
+say_nest	Nest!
+say_frog	Frog!
+say_crab	Crab!
+say_drum	Drum!
+spell_map	Map! Can you spell map?
+spell_man	Man! Can you spell man?
+spell_ant	Ant! Can you spell ant?
+spell_cat	Cat! Can you spell cat?
+spell_dog	Dog! Can you spell dog?
+spell_pig	Pig! Can you spell pig?
+spell_cap	Cap! Can you spell cap?
+spell_can	Can! Can you spell can?
+spell_sun	Sun! Can you spell sun?
+spell_cup	Cup! Can you spell cup?
+spell_rat	Rat! Can you spell rat?
+spell_pen	Pen! Can you spell pen?
+spell_ten	Ten! Can you spell ten?
+spell_duck	Duck! Can you spell duck?
+spell_rock	Rock! Can you spell rock?
+spell_sock	Sock! Can you spell sock?
+spell_bed	Bed! Can you spell bed?
+spell_bus	Bus! Can you spell bus?
+spell_bat	Bat! Can you spell bat?
+spell_hat	Hat! Can you spell hat?
+spell_hut	Hut! Can you spell hut?
+spell_leg	Leg! Can you spell leg?
+spell_bug	Bug! Can you spell bug?
+spell_bell	Bell! Can you spell bell?
+spell_egg	Egg! Can you spell egg?
+spell_fox	Fox! Can you spell fox?
+spell_ox	Ox! Can you spell ox?
+spell_web	Web! Can you spell web?
+spell_ship	Ship! Can you spell ship?
+spell_fish	Fish! Can you spell fish?
+spell_shell	Shell! Can you spell shell?
+spell_chick	Chick! Can you spell chick?
+spell_bath	Bath! Can you spell bath?
+spell_ring	Ring! Can you spell ring?
+spell_milk	Milk! Can you spell milk?
+spell_tent	Tent! Can you spell tent?
+spell_nest	Nest! Can you spell nest?
+spell_frog	Frog! Can you spell frog?
+spell_crab	Crab! Can you spell crab?
+spell_drum	Drum! Can you spell drum?

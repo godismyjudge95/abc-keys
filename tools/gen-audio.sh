@@ -6,7 +6,8 @@
 #   <engine>_letter X         prints how to write letter X in TEXT so the engine says only its name
 #   <engine>_synth NAME TEXT  prints the path of an audio file, in any format ffmpeg reads, for clip NAME saying TEXT
 # Engines:
-#   files      uses pre-made recordings, VOICE_DIR/<name>.<any extension> (default: voice/candy)
+#   files      uses pre-made recordings, VOICE_DIR/<name>.<any extension> (default: voice/candy). A clip with no
+#              recording falls back to macos_say, with a warning, so new clips get a draft until they are recorded.
 #   macos_say  synthesizes with `say` (VOICE, RATE)
 set -euo pipefail
 
@@ -39,17 +40,17 @@ files_synth() {
 }
 
 render() {
-  local text="$1" out="" re='^([^{]*)[{]([A-Z])[}](.*)$'
+  local engine="$1" text="$2" out="" re='^([^{]*)[{]([A-Z])[}](.*)$'
   while [[ $text =~ $re ]]; do
-    out+="${BASH_REMATCH[1]}$("${ENGINE}_letter" "${BASH_REMATCH[2]}")"
+    out+="${BASH_REMATCH[1]}$("${engine}_letter" "${BASH_REMATCH[2]}")"
     text="${BASH_REMATCH[3]}"
   done
   printf '%s%s' "$out" "$text"
 }
 
 speak() {
-  local name="$1" text="$2" source
-  source="$("${ENGINE}_synth" "$name" "$text")"
+  local engine="$1" name="$2" text="$3" source
+  source="$("${engine}_synth" "$name" "$text")"
   ffmpeg -nostdin -loglevel error -y -i "$source" \
     -af "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,afade=t=in:d=0.005" \
     -ar 22050 -ac 1 -c:a pcm_s16le "$OUT/$name.wav"
@@ -67,7 +68,12 @@ note() { printf 'sin(2*PI*%s*(t-%s))*exp(-%s*(t-%s))*gte(t,%s)' "$1" "$2" "$3" "
 
 while IFS=$'\t' read -r name text; do
   [[ -z $name || $name == \#* ]] && continue
-  speak "$name" "$(render "$text")"
+  engine="$ENGINE"
+  if [[ $engine == files ]] && ! compgen -G "$VOICE_DIR/$name.*" >/dev/null; then
+    echo "warning: no recording for $name in $VOICE_DIR, drafting it with macos_say" >&2
+    engine=macos_say
+  fi
+  speak "$engine" "$name" "$(render "$engine" "$text")"
 done < "$MANIFEST"
 
 tone tone_chime 0.5 "0.35*($(note 1046.5 0 7) + $(note 1318.5 0.09 7))"
