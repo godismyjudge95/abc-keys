@@ -27,7 +27,6 @@ cut sound_a say_cat 0.15 0.10 0.6
 cut sound_i say_fish 0.15 0.08 0.6
 cut sound_o say_rock 0.10 0.15 0.6
 cut sound_p say_pig 0.05 0.06 1
-cut sound_t say_turtle 0.04 0.09 1
 cut sound_k say_kite 0.05 0.09 1
 cut sound_b say_bat 0.17 0.08 1
 cut sound_d say_dog 0.12 0.09 1
