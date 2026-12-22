@@ -12,6 +12,7 @@ import '../game/phonics.dart';
 import '../game_controller.dart';
 import '../keys.dart';
 import '../platform/browser.dart';
+import '../platform/new_build.dart';
 import '../profiles/profiles.dart';
 import '../update/updater.dart';
 import '../update/updates.dart';
@@ -95,6 +96,7 @@ class _RootState extends State<_Root> {
       _owl = owl;
       _game = game;
     });
+    NewBuild.watch(idle: () => game.state.phase is Welcome && !_grownUp);
     // Says the start screen's greeting. In a browser it waits for the first key or click, which unlocks the sound.
     game.onEvent(const Repeat());
   }
