@@ -11,11 +11,14 @@ import '../game/letter.dart';
 import '../game/phonics.dart';
 import '../game_controller.dart';
 import '../profiles/profiles.dart';
+import 'breathing.dart';
+import 'families_card.dart';
 import 'key_hint.dart';
 import 'mode_button.dart';
 import 'owl.dart';
 import 'particles.dart';
 import 'theme.dart';
+import 'words_card.dart';
 
 const _owlWidth = 210.0;
 
@@ -188,6 +191,13 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                             onTap: () => widget.onEvent(const PlayAgain()),
                           ),
                           (_, final SpellRound round) => _SpellCard(key: _card, round: round, pulse: widget.pulse),
+                          (_, final WordsRound round) => WordsCard(
+                            key: _card,
+                            round: round,
+                            pulse: widget.pulse,
+                            onPicked: (index) => widget.onEvent(ChoicePicked(index)),
+                          ),
+                          (_, final FamiliesRound round) => FamiliesCard(key: _card, round: round, pulse: widget.pulse),
                           _ => _LetterCard(key: _card, state: state, pulse: widget.pulse),
                         },
                       ),
@@ -233,7 +243,11 @@ class _MenuButton extends StatelessWidget {
         child: Container(
           width: _topRow,
           height: _topRow,
-          decoration: BoxDecoration(color: Palette.white, borderRadius: BorderRadius.circular(12), boxShadow: [shadow(3)]),
+          decoration: BoxDecoration(
+            color: Palette.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [shadow(3)],
+          ),
           child: const CustomPaint(painter: _GridIcon()),
         ),
       ),
@@ -382,7 +396,7 @@ class _CardLetter extends StatelessWidget {
       return _BigLetter(letter: hint, color: hint.color.withValues(alpha: 0.3), size: size, lowerOnly: lower);
     }
     if (state.round is ExploreRound) return Label('Aa', size: 150, color: Palette.ink.withValues(alpha: 0.12));
-    return _Breathing(
+    return Breathing(
       low: 0.92,
       high: 1.08,
       period: const Duration(milliseconds: 800),
@@ -422,37 +436,6 @@ class _BigLetter extends StatelessWidget {
         );
 }
 
-/// Grows and shrinks between [low] and [high] times its size, forever.
-class _Breathing extends StatefulWidget {
-  const _Breathing({required this.low, required this.high, required this.period, required this.child});
-
-  final double low, high;
-  final Duration period;
-  final Widget child;
-
-  @override
-  State<_Breathing> createState() => _BreathingState();
-}
-
-class _BreathingState extends State<_Breathing> with SingleTickerProviderStateMixin {
-  late final _breathe = AnimationController(vsync: this, duration: widget.period)..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _breathe.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ScaleTransition(
-    scale: Tween(
-      begin: widget.low,
-      end: widget.high,
-    ).animate(CurvedAnimation(parent: _breathe, curve: Curves.easeInOut)),
-    child: widget.child,
-  );
-}
-
 /// A big round button with a replay arrow and no words, for a child who cannot read yet.
 class _PlayAgainButton extends StatefulWidget {
   const _PlayAgainButton({required this.color, required this.onTap});
@@ -479,7 +462,7 @@ class _PlayAgainButtonState extends State<_PlayAgainButton> with SingleTickerPro
     builder: (context, box) => Center(
       child: ScaleTransition(
         scale: _appear,
-        child: _Breathing(
+        child: Breathing(
           low: 0.95,
           high: 1.05,
           period: const Duration(milliseconds: 900),
@@ -593,6 +576,8 @@ class _Progress extends StatelessWidget {
     FindItRound(:final stars) => _Stars(filled: stars, count: starsPerParty),
     SoundsRound(:final index, :final queue) => _Stars(filled: index, count: queue.length),
     SpellRound(:final finished, :final queue) => _Stars(filled: finished, count: queue.length),
+    WordsRound(:final finished, :final queue) => _Stars(filled: finished, count: queue.length),
+    FamiliesRound(:final found, :final family) => _Stars(filled: found.length, count: family.words.length),
     AbcOrderRound(:final done, :final hint) => Row(
       children: [
         for (final letter in Letter.values) ...[
@@ -846,7 +831,7 @@ class _SpellCardState extends State<_SpellCard> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: _wiggle,
       builder: (context, child) => Transform.translate(offset: Offset(_wiggle.value, 0), child: child),
-      child: _Breathing(low: 0.96, high: 1.06, period: const Duration(milliseconds: 800), child: content),
+      child: Breathing(low: 0.96, high: 1.06, period: const Duration(milliseconds: 800), child: content),
     );
   }
 

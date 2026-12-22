@@ -201,6 +201,11 @@ new_letter	Here is a new letter!
 intro_sounds	Let's learn letter sounds!
 intro_spell	Let's spell words!
 who_is_playing	Who is playing?
+intro_words	Let's read words!
+intro_families	Let's make words!
+words_listen	Listen! Which picture is it?
+words_read	Can you read this word?
+families_ask	Make words that end with…
 say_ant	Ant!
 say_bus	Bus!
 say_cat	Cat!
@@ -254,6 +259,12 @@ say_nest	Nest!
 say_frog	Frog!
 say_crab	Crab!
 say_drum	Drum!
+say_fan	Fan!
+say_pan	Pan!
+say_hen	Hen!
+say_lock	Lock!
+say_wing	Wing!
+say_king	King!
 spell_map	Map! Can you spell map?
 spell_man	Man! Can you spell man?
 spell_ant	Ant! Can you spell ant?

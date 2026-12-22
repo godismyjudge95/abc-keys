@@ -32,7 +32,7 @@ extension on GameState {
   Letter get sought => switch (round) {
     FindItRound(:final target) => target,
     AbcOrderRound(:final next) => next!,
-    ExploreRound() || SoundsRound() || SpellRound() => throw StateError('only for Find and A to Z'),
+    _ => throw StateError('only for Find and A to Z'),
   };
 
   GameState playAgain() => on(const CelebrationFinished()).state.on(const PlayAgain()).state;

@@ -65,7 +65,7 @@ void main() {
   Letter target() => switch (game.state.round) {
     FindItRound(:final target) => target,
     AbcOrderRound(:final next) => next!,
-    ExploreRound() || SoundsRound() || SpellRound() => throw StateError('only for Find and A to Z'),
+    _ => throw StateError('only for Find and A to Z'),
   };
 
   testWidgets('a wait with no press after the prompt ends shows the area, then the key, and nothing more', (t) async {

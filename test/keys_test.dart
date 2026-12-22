@@ -22,8 +22,21 @@ void main() {
     }
   });
 
+  test('1, 2 and 3, on the top row or the number pad, pick the first, second and third picture', () {
+    for (final (keys, index) in [
+      ([LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1], 0),
+      ([LogicalKeyboardKey.digit2, LogicalKeyboardKey.numpad2], 1),
+      ([LogicalKeyboardKey.digit3, LogicalKeyboardKey.numpad3], 2),
+    ]) {
+      for (final key in keys) {
+        expect((gameEventFor(_down(key), withShortcutModifier: false) as ChoicePicked).index, index);
+      }
+    }
+    expect(gameEventFor(_down(LogicalKeyboardKey.digit1), withShortcutModifier: true), isNull);
+  });
+
   test('other keys, held keys and shortcuts are not game keys', () {
-    expect(gameEventFor(_down(LogicalKeyboardKey.digit1), withShortcutModifier: false), isNull);
+    expect(gameEventFor(_down(LogicalKeyboardKey.digit4), withShortcutModifier: false), isNull);
     expect(gameEventFor(_down(LogicalKeyboardKey.escape), withShortcutModifier: false), isNull);
     expect(gameEventFor(_down(LogicalKeyboardKey.keyR), withShortcutModifier: true), isNull);
     final held = KeyRepeatEvent(

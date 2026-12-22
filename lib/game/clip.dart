@@ -1,3 +1,4 @@
+import 'families.dart';
 import 'letter.dart';
 import 'mode.dart';
 import 'phonics.dart';
@@ -24,8 +25,13 @@ abstract class Clip {
     ...Phoneme.values,
     for (final letter in Letter.values) LetterSays(letter),
     ...AskSound.values,
+    ...WordsAsk.values,
     ...Line.values,
-    for (final word in {for (final letter in Letter.values) letter.keyWord, for (final it in spellWords) it.word})
+    for (final word in {
+      for (final letter in Letter.values) letter.keyWord,
+      for (final it in spellWords) it.word,
+      for (final family in families) ...family.words,
+    })
       SayWord(word),
     for (final it in spellWords) AskSpell(it.word),
   ];
@@ -189,16 +195,29 @@ enum AskSound implements Clip {
   String get rawName => 'ask_sound_$name';
 }
 
+/// The question before a word in Words mode: "Listen! Which picture is it?" before its sounds, or "Can you read this
+/// word?" over the written word.
+enum WordsAsk implements Clip {
+  listen,
+  read;
+
+  @override
+  String get rawName => 'words_$name';
+}
+
 /// Lines said in one place only.
 enum Line implements Clip {
   /// Before a sound the child has not met.
   newLetter,
 
-  /// Over the children's animals, before Sounds or Spell.
+  /// Over the children's animals, before a mode that follows a child.
   whoIsPlaying,
 
   /// The question before a two-letter sound: "Which letters say" /sh/?
-  whichLettersSay;
+  whichLettersSay,
+
+  /// "Make words that end with…", before a word family's ending, sound by sound.
+  familiesAsk;
 
   @override
   String get rawName => this == whichLettersSay ? 'ask_sounds_which' : _snake(name);

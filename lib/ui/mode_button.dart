@@ -71,21 +71,47 @@ class ModeButton extends StatelessWidget {
         children: [
           for (final (i, char) in 'cat'.split('').indexed) ...[
             if (i > 0) SizedBox(width: iconSize * 0.08),
-            Container(
-              width: iconSize * 0.62,
-              height: iconSize * 0.78,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                border: Border.all(color: ink, width: max(1.5, iconSize * 0.06)),
-                borderRadius: BorderRadius.circular(iconSize * 0.12),
-              ),
-              child: Label(char, size: iconSize * 0.5, color: ink),
-            ),
+            _box(ink, Label(char, size: iconSize * 0.5, color: ink)),
           ],
         ],
       ),
     ),
+    // A written word and its picture.
+    Mode.words => SizedBox(
+      height: iconSize,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Label('cat', size: iconSize * 0.62, color: ink),
+          SizedBox(width: iconSize * 0.1),
+          SizedBox.square(dimension: iconSize, child: const Picture(Word('cat'))),
+        ],
+      ),
+    ),
+    // An empty first box in front of an ending.
+    Mode.families => SizedBox(
+      height: iconSize,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _box(ink, null),
+          SizedBox(width: iconSize * 0.12),
+          Label('at', size: iconSize * 0.7, color: ink),
+        ],
+      ),
+    ),
   };
+
+  Widget _box(Color ink, Widget? child) => Container(
+    width: iconSize * 0.62,
+    height: iconSize * 0.78,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      border: Border.all(color: ink, width: max(1.5, iconSize * 0.06)),
+      borderRadius: BorderRadius.circular(iconSize * 0.12),
+    ),
+    child: child,
+  );
 }
 
 /// Two arcs coming out of a letter, as from a speaker.

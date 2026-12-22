@@ -52,7 +52,10 @@ class StartScreen extends StatelessWidget {
             ),
             const SizedBox(width: _gap),
             Expanded(
-              child: Padding(padding: const EdgeInsets.only(top: _top - _gap), child: _grid()),
+              child: Padding(
+                padding: const EdgeInsets.only(top: _top - _gap),
+                child: _grid(),
+              ),
             ),
           ],
         ),
