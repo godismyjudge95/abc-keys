@@ -151,7 +151,7 @@ class _ChildRowState extends State<_ChildRow> {
                     for (final letter in lettersInOrder)
                       Padding(
                         padding: const EdgeInsets.only(right: 2),
-                        child: _LetterChip(letter.lower, progress.stageOf(SoundItem(letter))),
+                        child: _LetterChip(letter.lower, progress.stageOf(SoundItem(letter.grapheme))),
                       ),
                   ],
                 ),

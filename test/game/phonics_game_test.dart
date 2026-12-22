@@ -39,12 +39,17 @@ extension on Transition {
 GameState playing(Round round, [Progress progress = const Progress()]) =>
     GameState(round, const Phrases(), learner: child(progress));
 
-/// A Sounds round on [queue], whose first letter the child has seen before.
-GameState sounds(String queue, {Progress progress = const Progress()}) {
-  final letters = queue.split('').map(letter).toList();
+Grapheme sound(String text) => Grapheme.of(text);
+
+/// A Sounds round on [queue], one letter each, whose first letter the child has seen before.
+GameState sounds(String queue, {Progress progress = const Progress()}) => soundsOf(queue.split(''), progress: progress);
+
+/// A Sounds round on [queue], whose first spelling the child has seen before.
+GameState soundsOf(List<String> queue, {Progress progress = const Progress()}) {
+  final graphemes = queue.map(sound).toList();
   return playing(
-    SoundsRound(letters, ask: AskSound.find),
-    progress.answered(SoundItem(letters.first), today - 1, firstTry: false, missed: false),
+    SoundsRound(graphemes, ask: AskSound.find),
+    progress.answered(SoundItem(graphemes.first), today - 1, firstTry: false, missed: false),
   );
 }
 
@@ -100,12 +105,12 @@ void main() {
       final t = welcome(Hello.pickAGame).copyWith(learner: child()).on(const ModeChosen(Mode.sounds));
       final round = t.state.sounds;
       final first = round.target!;
-      expect([letter('s'), letter('a')], contains(first));
+      expect([sound('s'), sound('a')], contains(first));
       expect(round.isNew, isTrue);
       expect(t.played(), [
         const ModeIntro(Mode.sounds),
         Line.newLetter,
-        LetterSays(first),
+        LetterSays(first.letters.single),
         first.phoneme,
         round.ask,
         first.phoneme,
@@ -126,7 +131,7 @@ void main() {
       expect(played.sublist(0, 4), [LetterSays(letter('m')), Phoneme.m, const SayWord(Word('map')), Tone.chime]);
       expect(played.last, isA<Praise>());
       expect(t.state.sounds.index, 1);
-      expect(t.saved()!.records[SoundItem(letter('m'))]!.streak, 1, reason: 'first try');
+      expect(t.saved()!.records[SoundItem(sound('m'))]!.streak, 1, reason: 'first try');
       expect(t.state.learner!.progress, t.saved());
     });
 
@@ -137,8 +142,8 @@ void main() {
     });
 
     test('the first showing of a new letter counts as seen, not as first try', () {
-      final t = playing(const SoundsRound([Letter.s, Letter.a], isNew: true)).press('s');
-      final record = t.saved()!.records[const SoundItem(Letter.s)]!;
+      final t = playing(SoundsRound([sound('s'), sound('a')], isNew: true)).press('s');
+      final record = t.saved()!.records[SoundItem(sound('s'))]!;
       expect((record.streak, record.lastSeen), (0, today));
     });
 
@@ -150,8 +155,8 @@ void main() {
       expect(wrong.state.round.hint, Hint(letter('m'), HintLevel.area));
       final right = wrong.state.press('m');
       expect(right.state.phase, isA<Settling>(), reason: 'the target after a miss counts at once');
-      expect(right.state.sounds.queue.map((it) => it.lower).join(), 'matmsp');
-      expect(right.saved()!.records[SoundItem(letter('m'))]!.streak, 0);
+      expect(right.state.sounds.queue.map((it) => it.text).join(), 'matmsp');
+      expect(right.saved()!.records[SoundItem(sound('m'))]!.streak, 0);
     });
 
     test('the last letter makes a party with as many stars as letters asked, and play again picks a new lesson', () {

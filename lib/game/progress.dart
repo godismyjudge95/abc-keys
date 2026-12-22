@@ -1,12 +1,11 @@
 import 'dart:math';
 
-import 'letter.dart';
 import 'phonics.dart';
 
 /// Days since 1970-01-01 in local time. The controller computes it; the rules only compare days.
 typedef Day = int;
 
-/// A thing a child learns: a letter's sound in Sounds mode, or a word in Spell mode.
+/// A thing a child learns: a spelling's sound in Sounds mode, or a word in Spell mode.
 sealed class Item {
   const Item();
 
@@ -23,22 +22,23 @@ sealed class Item {
   static Item? byId(String id) => _byId[id];
 }
 
+/// The sound of one letter, such as "s", or of a two-letter spelling, such as "sh".
 final class SoundItem extends Item {
-  const SoundItem(this.letter);
+  const SoundItem(this.grapheme);
 
-  final Letter letter;
-
-  @override
-  String get id => 'sound:${letter.lower}';
+  final Grapheme grapheme;
 
   @override
-  int get unit => letter.unit;
+  String get id => 'sound:${grapheme.text}';
 
   @override
-  bool operator ==(Object other) => other is SoundItem && other.letter == letter;
+  int get unit => grapheme.unit;
 
   @override
-  int get hashCode => Object.hash(SoundItem, letter);
+  bool operator ==(Object other) => other is SoundItem && other.grapheme == grapheme;
+
+  @override
+  int get hashCode => Object.hash(SoundItem, grapheme);
 
   @override
   String toString() => id;
@@ -71,7 +71,7 @@ enum ItemKind {
 
   /// Every item of this kind, in teaching order.
   List<Item> get items => switch (this) {
-    sound => [for (final letter in lettersInOrder) SoundItem(letter)],
+    sound => [for (final letter in lettersInOrder) SoundItem(letter.grapheme)],
     word => [for (final word in spellWords) WordItem(word)],
   };
 

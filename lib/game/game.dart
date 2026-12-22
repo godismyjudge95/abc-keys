@@ -167,7 +167,7 @@ final class SoundsRound extends Round {
     this.ask = AskSound.which,
   });
 
-  final List<Letter> queue;
+  final List<Grapheme> queue;
   final int index;
   final int misses;
   final int waits;
@@ -175,7 +175,7 @@ final class SoundsRound extends Round {
   final AskSound ask;
 
   /// Null once every letter is found, while the party plays.
-  Letter? get target => index < queue.length ? queue[index] : null;
+  Grapheme? get target => index < queue.length ? queue[index] : null;
 
   @override
   Mode get mode => Mode.sounds;
@@ -183,7 +183,7 @@ final class SoundsRound extends Round {
   @override
   Hint? get hint {
     final target = this.target;
-    return target == null ? null : Hint.after(misses + waits, target);
+    return target == null ? null : Hint.after(misses + waits, target.letters.first);
   }
 
   SoundsRound copyWith({int? misses, int? waits}) => SoundsRound(
@@ -210,7 +210,7 @@ final class SoundsRound extends Round {
 
   @override
   String toString() =>
-      'SoundsRound(${queue.map((it) => it.lower).join()}, index: $index, misses: $misses, waits: $waits, new: $isNew)';
+      'SoundsRound(${queue.map((it) => it.text).join(' ')}, index: $index, misses: $misses, waits: $waits, new: $isNew)';
 }
 
 /// The child types a whole word, one box per sound. [typed] counts the letters typed so far; once it reaches the end
@@ -691,7 +691,7 @@ Round _start(Mode mode, Learner? learner, Random random) => switch (mode) {
   Mode.picture => FindItRound(Cue.picture, _pickTarget(null, random)),
   Mode.abcOrder => const AbcOrderRound(),
   Mode.sounds => _soundsAt(
-    [for (final item in learner!.progress.lesson(ItemKind.sound, learner.today, random)) (item as SoundItem).letter],
+    [for (final item in learner!.progress.lesson(ItemKind.sound, learner.today, random)) (item as SoundItem).grapheme],
     0,
     learner.progress,
     random,
@@ -702,7 +702,7 @@ Round _start(Mode mode, Learner? learner, Random random) => switch (mode) {
 };
 
 /// The Sounds round at [index] of [queue], with a new question for that letter.
-SoundsRound _soundsAt(List<Letter> queue, int index, Progress progress, Random random) => SoundsRound(
+SoundsRound _soundsAt(List<Grapheme> queue, int index, Progress progress, Random random) => SoundsRound(
   queue,
   index: index,
   isNew: index < queue.length && progress.records[SoundItem(queue[index])] == null,
@@ -730,7 +730,7 @@ List<Clip> _prompt(Round round) => switch (round) {
   FindItRound(:final cue, :final target) => [cue.prompt(target)],
   AbcOrderRound(:final next) => [if (next != null) FindLetter(next)],
   SoundsRound(:final target?, :final isNew, :final misses, :final ask) => [
-    if (isNew && misses == 0) ...[Line.newLetter, LetterSays(target), target.phoneme],
+    if (isNew && misses == 0) ...[Line.newLetter, ..._says(target)],
     ask,
     target.phoneme,
   ],
@@ -830,7 +830,7 @@ Transition _press(GameState state, Letter letter, Random random) {
             round: round.copyWith(misses: round.misses + 1),
             shown: letter,
           ),
-          [LetterSays(letter), letter.phoneme, Tone.boop, _pick(Retry.values, random)],
+          [..._says(letter.grapheme), Tone.boop, _pick(Retry.values, random)],
           Reaction.wrong,
         );
       }
@@ -849,7 +849,7 @@ Transition _press(GameState state, Letter letter, Random random) {
         shown: letter,
         pictured: letter.keyWord,
       );
-      final answer = [LetterSays(letter), letter.phoneme, SayWord(letter.keyWord)];
+      final answer = [..._says(letter.grapheme), SayWord(letter.keyWord)];
       final save = SaveProgress(learner.profileId, progress);
       if (next.target == null) return _party(answered, answer, Reaction.correct, random).and(save);
       return _praised(answered, answer, random).and(save);
@@ -934,6 +934,13 @@ Transition _miss(GameState state, Round round, Letter pressed, Random random) =>
   [LetterName(pressed), Tone.boop, _pick(Retry.values, random)],
   Reaction.wrong,
 );
+
+/// "S says sss", or "S, H says shh" for a two-letter spelling.
+List<Clip> _says(Grapheme grapheme) => [
+  for (final letter in grapheme.letters.sublist(0, grapheme.letters.length - 1)) LetterName(letter),
+  LetterSays(grapheme.letters.last),
+  grapheme.phoneme,
+];
 
 Play _play(List<Clip> clips) => Play(clips);
 

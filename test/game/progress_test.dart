@@ -1,12 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:abc_keys/game/letter.dart';
 import 'package:abc_keys/game/phonics.dart';
 import 'package:abc_keys/game/progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-SoundItem sound(String c) => SoundItem(Letter.of(c));
+SoundItem sound(String text) => SoundItem(Grapheme.of(text));
 
 WordItem word(String text) => WordItem(spellWords.firstWhere((it) => it.word.text == text));
 
@@ -109,7 +108,7 @@ void main() {
     test('units 7 and 8 open by spell words', () {
       var p = const Progress();
       for (final letter in lettersInOrder.where((it) => it.unit <= 5)) {
-        p = p.master(SoundItem(letter));
+        p = p.master(SoundItem(letter.grapheme));
       }
       for (final c in 'jvwxyz'.split('')) {
         p = p.master(sound(c));
