@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:abc_keys/game/letter.dart';
+import 'package:abc_keys/game/phonics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -21,7 +22,14 @@ void main() {
         .readAsLinesSync()
         .where((it) => it.trim().isNotEmpty && !it.startsWith('#'))
         .map((it) => it.split('\t').first)
+        .where((it) => it.startsWith('picture_'))
         .toList();
-    expect(manifest..sort(), Letter.values.map((it) => it.word.picture).toList()..sort());
+    final words = {
+      for (final letter in Letter.values) ...[letter.word, letter.keyWord],
+      for (final it in spellWords) it.word,
+    };
+    expect(manifest..sort(), words.map((it) => it.picture).toList()..sort());
+    final missing = manifest.where((it) => !File('assets/pictures/$it.png').existsSync()).toList();
+    expect(missing, isEmpty);
   });
 }

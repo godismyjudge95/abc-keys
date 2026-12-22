@@ -4,30 +4,51 @@ import 'package:flutter/widgets.dart';
 import 'package:rive/rive.dart' as rive;
 
 import '../game/mode.dart';
+import 'hold_button.dart';
 import 'mode_button.dart';
 import 'owl.dart';
+import 'theme.dart';
 
 /// Owlivia waves in the middle, between big mode buttons. A letter key starts Play; the game handles that.
+/// A small gear in the corner opens the grown-up screen after a long press.
 class StartScreen extends StatelessWidget {
-  const StartScreen({super.key, required this.owl, required this.onModeChosen, required this.onOwlTapped});
+  const StartScreen({
+    super.key,
+    required this.owl,
+    required this.onModeChosen,
+    required this.onOwlTapped,
+    required this.onGrownUp,
+  });
 
   final rive.File owl;
   final ValueChanged<Mode> onModeChosen;
   final VoidCallback onOwlTapped;
+  final VoidCallback onGrownUp;
 
   /// The width of a button column at the design size. A taller screen gives the owl more height, not the buttons less width.
   static const _columnWidth = 200.0;
   static const _gap = 16.0;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => Stack(
+    children: [
+      _buttons(),
+      Positioned(
+        left: 2,
+        top: 2,
+        child: HoldButton(label: 'Grown-ups', icon: _Gear.new, onHeld: onGrownUp),
+      ),
+    ],
+  );
+
+  Widget _buttons() => Padding(
     padding: const EdgeInsets.all(_gap),
     child: LayoutBuilder(
       builder: (context, box) {
         final owlSize = min(box.maxHeight, box.maxWidth - 2 * (_columnWidth + _gap));
         return Row(
           children: [
-            Expanded(child: _column(Mode.values.sublist(0, 2))),
+            Expanded(child: _column(Mode.values.sublist(0, 3))),
             const SizedBox(width: _gap),
             SizedBox.square(
               dimension: owlSize,
@@ -38,7 +59,7 @@ class StartScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: _gap),
-            Expanded(child: _column(Mode.values.sublist(2))),
+            Expanded(child: _column(Mode.values.sublist(3))),
           ],
         );
       },
@@ -52,10 +73,38 @@ class StartScreen extends StatelessWidget {
         Expanded(
           child: SizedBox(
             width: double.infinity,
-            child: ModeButton(mode: mode, filled: true, iconSize: 56, onTap: () => onModeChosen(mode)),
+            child: ModeButton(mode: mode, filled: true, iconSize: 44, onTap: () => onModeChosen(mode)),
           ),
         ),
       ],
     ],
   );
+}
+
+class _Gear extends CustomPainter {
+  const _Gear(this.held);
+
+  final double held;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    final ink = Paint()..color = HoldButton.ink(held);
+    final teeth = Path();
+    for (var i = 0; i < 8; i++) {
+      final angle = i * pi / 4;
+      teeth.addPolygon([
+        for (final (a, d) in [(-0.2, 0.5), (-0.13, 0.78), (0.13, 0.78), (0.2, 0.5)])
+          center + Offset(cos(angle + a), sin(angle + a)) * r * d,
+      ], true);
+    }
+    canvas
+      ..drawPath(teeth, ink)
+      ..drawCircle(center, r * 0.55, ink)
+      ..drawCircle(center, r * 0.22, Paint()..color = Palette.white);
+  }
+
+  @override
+  bool shouldRepaint(_Gear old) => old.held != held;
 }

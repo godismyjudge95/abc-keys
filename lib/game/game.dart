@@ -3,6 +3,8 @@ import 'dart:math';
 import 'clip.dart';
 import 'letter.dart';
 import 'mode.dart';
+import 'phonics.dart';
+import 'progress.dart';
 import 'shuffle_bag.dart';
 
 /// How a [FindItRound] asks for its hidden letter, and how it names the letter once the child finds it.
@@ -152,6 +154,171 @@ final class AbcOrderRound extends Round {
   String toString() => 'AbcOrderRound(done: $done, misses: $misses, waits: $waits)';
 }
 
+/// Owlivia says a sound and the child presses a letter that makes it. [queue] is the lesson; a missed letter comes back
+/// later in it. [isNew] marks a letter the child has never met: the card shows it, and it does not count as first try.
+/// [ask] is the question for the current letter. [misses] and [waits] count on the current letter only.
+final class SoundsRound extends Round {
+  const SoundsRound(
+    this.queue, {
+    this.index = 0,
+    this.misses = 0,
+    this.waits = 0,
+    this.isNew = false,
+    this.ask = AskSound.which,
+  });
+
+  final List<Letter> queue;
+  final int index;
+  final int misses;
+  final int waits;
+  final bool isNew;
+  final AskSound ask;
+
+  /// Null once every letter is found, while the party plays.
+  Letter? get target => index < queue.length ? queue[index] : null;
+
+  @override
+  Mode get mode => Mode.sounds;
+
+  @override
+  Hint? get hint {
+    final target = this.target;
+    return target == null ? null : Hint.after(misses + waits, target);
+  }
+
+  SoundsRound copyWith({int? misses, int? waits}) => SoundsRound(
+    queue,
+    index: index,
+    misses: misses ?? this.misses,
+    waits: waits ?? this.waits,
+    isNew: isNew,
+    ask: ask,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is SoundsRound &&
+      _sameList(other.queue, queue) &&
+      other.index == index &&
+      other.misses == misses &&
+      other.waits == waits &&
+      other.isNew == isNew &&
+      other.ask == ask;
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(queue), index, misses, waits, isNew, ask);
+
+  @override
+  String toString() =>
+      'SoundsRound(${queue.map((it) => it.lower).join()}, index: $index, misses: $misses, waits: $waits, new: $isNew)';
+}
+
+/// The child types a whole word, one box per sound. [typed] counts the letters typed so far; once it reaches the end
+/// the word is done, and it stays on screen until [Settled] moves on. [misses] and [waits] count on the current box.
+/// [slipped] is set by any wrong key on the word, and [helped] by a right key typed while the keyboard hint showed.
+final class SpellRound extends Round {
+  const SpellRound(
+    this.queue, {
+    this.index = 0,
+    this.typed = 0,
+    this.misses = 0,
+    this.waits = 0,
+    this.slipped = false,
+    this.helped = false,
+  });
+
+  final List<SpellWord> queue;
+  final int index;
+  final int typed;
+  final int misses;
+  final int waits;
+  final bool slipped;
+  final bool helped;
+
+  SpellWord get word => queue[index];
+
+  bool get done => typed == word.letters.length;
+
+  /// The key to press next, or null when the word is done.
+  Letter? get next => done ? null : word.letters[typed];
+
+  /// The box the next key goes in, or null when the word is done.
+  Grapheme? get box {
+    var end = 0;
+    for (final box in word.boxes) {
+      end += box.text.length;
+      if (typed < end) return box;
+    }
+    return null;
+  }
+
+  /// The words finished in this round, the current one included once it is done.
+  int get finished => index + (done ? 1 : 0);
+
+  @override
+  Mode get mode => Mode.spell;
+
+  @override
+  Hint? get hint {
+    final next = this.next;
+    return next == null ? null : Hint.after(misses + waits, next);
+  }
+
+  @override
+  Word? get picture => word.word;
+
+  SpellRound copyWith({List<SpellWord>? queue, int? typed, int? misses, int? waits, bool? slipped, bool? helped}) =>
+      SpellRound(
+        queue ?? this.queue,
+        index: index,
+        typed: typed ?? this.typed,
+        misses: misses ?? this.misses,
+        waits: waits ?? this.waits,
+        slipped: slipped ?? this.slipped,
+        helped: helped ?? this.helped,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is SpellRound &&
+      _sameList(other.queue, queue) &&
+      other.index == index &&
+      other.typed == typed &&
+      other.misses == misses &&
+      other.waits == waits &&
+      other.slipped == slipped &&
+      other.helped == helped;
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(queue), index, typed, misses, waits, slipped, helped);
+
+  @override
+  String toString() =>
+      'SpellRound(${word.word.text}, index: $index, typed: $typed, misses: $misses, waits: $waits, '
+      'slipped: $slipped, helped: $helped)';
+}
+
+/// The child who plays Sounds or Spell, with their progress. [today] is the day the controller counts answers on.
+final class Learner {
+  const Learner(this.profileId, this.progress, this.today);
+
+  final String profileId;
+  final Progress progress;
+  final Day today;
+
+  Learner withProgress(Progress progress) => Learner(profileId, progress, today);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Learner && other.profileId == profileId && other.progress == progress && other.today == today;
+
+  @override
+  int get hashCode => Object.hash(profileId, progress, today);
+
+  @override
+  String toString() => 'Learner($profileId, unit ${progress.unit}, day $today)';
+}
+
 /// [Welcome] is the start screen. A party ends in [AskingToPlayAgain], except in Explore, which has no round to win and
 /// goes back to [Playing].
 sealed class Phase {
@@ -189,6 +356,19 @@ final class AskingToPlayAgain extends Phase {
   const AskingToPlayAgain();
 }
 
+/// The children's animals show, and [mode] starts when one is picked.
+final class ChoosingLearner extends Phase {
+  const ChoosingLearner(this.mode);
+
+  final Mode mode;
+
+  @override
+  bool operator ==(Object other) => other is ChoosingLearner && other.mode == mode;
+
+  @override
+  int get hashCode => Object.hash(ChoosingLearner, mode);
+}
+
 /// Phrase groups that should not repeat soon. They outlive rounds and modes.
 final class Phrases {
   const Phrases({this.praise = const ShuffleBag(Praise.values), this.party = const ShuffleBag(Party.values)});
@@ -209,24 +389,39 @@ const _keep = Object();
 /// [pictured] is the picture on the card. After a correct press in Pictures or A to Z it is the found letter's word,
 /// though the round has already moved on, until the next prompt starts.
 /// [phrases] is required, so no new state can forget which phrases were said.
+/// [learner] is the child who plays Sounds and Spell. Once chosen, they stay for the session.
 final class GameState {
-  GameState(this.round, this.phrases, {this.shown, this.phase = const Playing(), Object? pictured = _keep})
-    : pictured = identical(pictured, _keep) ? round.picture : pictured as Word?;
+  GameState(
+    this.round,
+    this.phrases, {
+    this.shown,
+    this.phase = const Playing(),
+    Object? pictured = _keep,
+    this.learner,
+  }) : pictured = identical(pictured, _keep) ? round.picture : pictured as Word?;
 
   final Round round;
   final Phrases phrases;
   final Letter? shown;
   final Phase phase;
   final Word? pictured;
+  final Learner? learner;
 
-  GameState copyWith({Round? round, Phrases? phrases, Object? shown = _keep, Phase? phase, Object? pictured = _keep}) =>
-      GameState(
-        round ?? this.round,
-        phrases ?? this.phrases,
-        shown: identical(shown, _keep) ? this.shown : shown as Letter?,
-        phase: phase ?? this.phase,
-        pictured: identical(pictured, _keep) ? this.pictured : pictured,
-      );
+  GameState copyWith({
+    Round? round,
+    Phrases? phrases,
+    Object? shown = _keep,
+    Phase? phase,
+    Object? pictured = _keep,
+    Object? learner = _keep,
+  }) => GameState(
+    round ?? this.round,
+    phrases ?? this.phrases,
+    shown: identical(shown, _keep) ? this.shown : shown as Letter?,
+    phase: phase ?? this.phase,
+    pictured: identical(pictured, _keep) ? this.pictured : pictured,
+    learner: identical(learner, _keep) ? this.learner : learner as Learner?,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -235,13 +430,15 @@ final class GameState {
       other.phrases == phrases &&
       other.shown == shown &&
       other.phase == phase &&
-      other.pictured == pictured;
+      other.pictured == pictured &&
+      other.learner == learner;
 
   @override
-  int get hashCode => Object.hash(round, phrases, shown, phase, pictured);
+  int get hashCode => Object.hash(round, phrases, shown, phase, pictured, learner);
 
   @override
-  String toString() => 'GameState($round, shown: ${shown?.char}, phase: ${phase.runtimeType}, pictured: $pictured)';
+  String toString() =>
+      'GameState($round, shown: ${shown?.char}, phase: ${phase.runtimeType}, pictured: $pictured, learner: $learner)';
 }
 
 sealed class GameEvent {
@@ -293,6 +490,29 @@ final class ClipStarted extends GameEvent {
   const ClipStarted(this.clip);
 
   final Clip clip;
+}
+
+/// A child was picked, or the controller picked the only one. While [ChoosingLearner], their mode starts.
+final class LearnerChosen extends GameEvent {
+  const LearnerChosen(this.learner);
+
+  final Learner learner;
+}
+
+/// The child's animal on the game screen: pick who plays again.
+final class ChangeLearner extends GameEvent {
+  const ChangeLearner();
+}
+
+/// The grown-up removed the child who was playing.
+final class LearnerRemoved extends GameEvent {
+  const LearnerRemoved();
+}
+
+/// A grown-up held the home button on the game screen: back to the start screen with a new greeting. The round ends,
+/// and its waits come to nothing there. The child who plays stays. No key sends it.
+final class GoHome extends GameEvent {
+  const GoHome();
 }
 
 /// [start] greets a new round after play again.
@@ -351,6 +571,23 @@ final class WatchIdle extends Effect {
   const WatchIdle();
 }
 
+/// The child's progress changed and must be stored.
+final class SaveProgress extends Effect {
+  const SaveProgress(this.profileId, this.progress);
+
+  final String profileId;
+  final Progress progress;
+
+  @override
+  bool operator ==(Object other) => other is SaveProgress && other.profileId == profileId && other.progress == progress;
+
+  @override
+  int get hashCode => Object.hash(profileId, progress);
+
+  @override
+  String toString() => 'SaveProgress($profileId)';
+}
+
 final class Transition {
   const Transition(this.state, [this.effects = const []]);
 
@@ -368,10 +605,14 @@ GameState welcome(Hello hello) => GameState(const ExploreRound(), const Phrases(
 Hello nextHello(Hello? last, Random random) => _pick(Hello.values.where((it) => it != last).toList(), random);
 
 Transition reduce(GameState state, GameEvent event, Random random) => switch (event) {
-  ModeChosen(:final mode) => () {
-    final round = _start(mode, random);
-    return Transition(GameState(round, state.phrases), _ask(round, before: [ModeIntro(mode)]));
-  }(),
+  ModeChosen(:final mode) => _begin(state, mode, random),
+  LearnerChosen(:final learner) => switch (state.phase) {
+    ChoosingLearner(:final mode) => _begin(state.copyWith(learner: learner), mode, random),
+    _ => Transition(state.copyWith(learner: learner)),
+  },
+  ChangeLearner() => _chooseLearner(state, state.round.mode),
+  LearnerRemoved() => Transition(state.copyWith(learner: null)),
+  GoHome() => _home(state, random),
   CelebrationFinished() => switch (state) {
     GameState(phase: Phase phase) when phase is! Celebrating => Transition(state),
     GameState(round: ExploreRound()) => Transition(state.copyWith(phase: const Playing())),
@@ -392,19 +633,22 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
     Settling() => _prompted(state),
     Celebrating() => Transition(state),
     AskingToPlayAgain() => _playAgain(state, random),
+    ChoosingLearner() => Transition(state, [
+      _play([Line.whoIsPlaying]),
+    ]),
   },
   Resumed() => switch (state.phase) {
     Playing() || Settling() => _prompted(state),
-    Welcome() || Celebrating() || AskingToPlayAgain() => Transition(state),
+    Welcome() || Celebrating() || AskingToPlayAgain() || ChoosingLearner() => Transition(state),
   },
   LetterPressed(:final letter) => switch (state.phase) {
     Welcome() => _press(state.copyWith(phase: const Playing()), letter, random),
     Playing() => _press(state, letter, random),
     Settling() =>
-      letter == _heardAnswer(state.round)
+      _takesWhileSettling(state.round, letter)
           ? _press(state.copyWith(phase: const Playing()), letter, random)
           : Transition(state, const [Settle()]),
-    Celebrating() => Transition(state),
+    Celebrating() || ChoosingLearner() => Transition(state),
     AskingToPlayAgain() => _playAgain(state, random),
   },
   Settled() => state.phase is Settling ? _prompted(state) : Transition(state),
@@ -413,37 +657,85 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
     _ => Transition(state),
   },
   PlayAgain() => state.phase is AskingToPlayAgain ? _playAgain(state, random) : Transition(state),
+  // The prompt's first clip starts the next question, so the last answer leaves the card.
   ClipStarted(:final clip) => Transition(
-    _prompt(state.round).contains(clip) ? state.copyWith(shown: null, pictured: state.round.picture) : state,
+    _prompt(state.round).firstOrNull == clip ? state.copyWith(shown: null, pictured: state.round.picture) : state,
   ),
 };
 
-Round _start(Mode mode, Random random) => switch (mode) {
+/// The start screen with a new greeting, keeping the child and the phrases said.
+Transition _home(GameState state, Random random) {
+  final hello = nextHello(null, random);
+  return Transition(welcome(hello).copyWith(phrases: state.phrases, learner: state.learner), [
+    _play([hello]),
+  ]);
+}
+
+/// Starts [mode], or first asks who plays when the mode needs a child and none is chosen.
+Transition _begin(GameState state, Mode mode, Random random) {
+  final learner = state.learner;
+  if (mode.needsLearner && learner == null) return _chooseLearner(state, mode);
+  final round = _start(mode, learner, random);
+  return Transition(GameState(round, state.phrases, learner: learner), _ask(round, before: [ModeIntro(mode)]));
+}
+
+Transition _chooseLearner(GameState state, Mode mode) =>
+    Transition(state.copyWith(phase: ChoosingLearner(mode), shown: null), [
+      _play([Line.whoIsPlaying]),
+    ]);
+
+/// [learner] is set for the modes that need one.
+Round _start(Mode mode, Learner? learner, Random random) => switch (mode) {
   Mode.explore => const ExploreRound(),
   Mode.findIt => FindItRound(Cue.name, _pickTarget(null, random)),
   Mode.picture => FindItRound(Cue.picture, _pickTarget(null, random)),
   Mode.abcOrder => const AbcOrderRound(),
+  Mode.sounds => _soundsAt(
+    [for (final item in learner!.progress.lesson(ItemKind.sound, learner.today, random)) (item as SoundItem).letter],
+    0,
+    learner.progress,
+    random,
+  ),
+  Mode.spell => SpellRound([
+    for (final item in learner!.progress.lesson(ItemKind.word, learner.today, random)) (item as WordItem).word,
+  ]),
 };
+
+/// The Sounds round at [index] of [queue], with a new question for that letter.
+SoundsRound _soundsAt(List<Letter> queue, int index, Progress progress, Random random) => SoundsRound(
+  queue,
+  index: index,
+  isNew: index < queue.length && progress.records[SoundItem(queue[index])] == null,
+  ask: _pick(AskSound.values, random),
+);
 
 /// The key or tap that starts the new round is not an answer.
 Transition _playAgain(GameState state, Random random) {
-  final round = _afterParty(state.round, random);
-  return Transition(GameState(round, state.phrases), [
+  final round = _afterParty(state.round, state.learner, random);
+  return Transition(GameState(round, state.phrases, learner: state.learner), [
     ..._ask(round, before: [_pick(Start.values, random)]),
     const React(Reaction.start),
   ]);
 }
 
-Round _afterParty(Round round, Random random) => switch (round) {
+Round _afterParty(Round round, Learner? learner, Random random) => switch (round) {
   ExploreRound() => round,
   FindItRound(:final cue, :final target) => FindItRound(cue, _pickTarget(target, random)),
   AbcOrderRound() => const AbcOrderRound(),
+  SoundsRound() || SpellRound() => _start(round.mode, learner, random),
 };
 
 List<Clip> _prompt(Round round) => switch (round) {
   ExploreRound() => const [],
   FindItRound(:final cue, :final target) => [cue.prompt(target)],
   AbcOrderRound(:final next) => [if (next != null) FindLetter(next)],
+  SoundsRound(:final target?, :final isNew, :final misses, :final ask) => [
+    if (isNew && misses == 0) ...[Line.newLetter, LetterSays(target), target.phoneme],
+    ask,
+    target.phoneme,
+  ],
+  SoundsRound() => const [],
+  SpellRound(:final word, :final done) => [if (!done) AskSpell(word.word)],
 };
 
 /// Plays [before], then the round's prompt, and waits for the child to answer it. Play has no prompt to wait on.
@@ -461,6 +753,8 @@ Round? _waited(Round round) {
     ExploreRound() => null,
     FindItRound() => round.copyWith(waits: round.waits + 1),
     AbcOrderRound() => round.copyWith(waits: round.waits + 1),
+    SoundsRound() => round.copyWith(waits: round.waits + 1),
+    SpellRound() => round.copyWith(waits: round.waits + 1),
   };
 }
 
@@ -468,21 +762,34 @@ Round? _waited(Round round) {
 Transition _answered(GameState state, List<Clip> answer, Reaction reaction) =>
     Transition(state.copyWith(phase: const Settling()), [Play(answer), React(reaction), const Settle()]);
 
-/// The answer the child can know before the next prompt plays, or null when only the prompt can tell it.
-Letter? _heardAnswer(Round round) => switch (round) {
-  ExploreRound() => null,
-  FindItRound(:final target, :final misses) => misses > 0 ? target : null,
-  AbcOrderRound(:final next) => next,
+/// Whether [letter] answers a question the child already heard, so it counts before the next prompt plays: the target
+/// after a miss, the next letter in A to Z, or the next key of a word being spelled.
+bool _takesWhileSettling(Round round, Letter letter) => switch (round) {
+  ExploreRound() => false,
+  FindItRound(:final target, :final misses) => misses > 0 && letter == target,
+  AbcOrderRound(:final next) => letter == next,
+  SoundsRound(:final target?, :final misses) => misses > 0 && letter.phoneme == target.phoneme,
+  SoundsRound() => false,
+  SpellRound(:final next, :final typed, :final misses) => (typed > 0 || misses > 0) && letter == next,
 };
 
-Transition _prompted(GameState state) => Transition(state.copyWith(phase: const Playing()), _ask(state.round));
+/// A spelled word stays on screen until the quiet after it; then the next word comes.
+Round _settled(Round round) => switch (round) {
+  SpellRound(:final done, :final queue, :final index) when done => SpellRound(queue, index: index + 1),
+  _ => round,
+};
+
+Transition _prompted(GameState state) {
+  final round = _settled(state.round);
+  return Transition(state.copyWith(round: round, phase: const Playing()), _ask(round));
+}
 
 Transition _press(GameState state, Letter letter, Random random) {
   switch (state.round) {
     case ExploreRound(:final presses):
       final count = presses + 1;
-      final next = GameState(ExploreRound(count), state.phrases, shown: letter);
-      if (count % explorePressesPerParty == 0) return _party(next, LetterName(letter), Reaction.pressed, random);
+      final next = state.copyWith(round: ExploreRound(count), shown: letter, pictured: null);
+      if (count % explorePressesPerParty == 0) return _party(next, [LetterName(letter)], Reaction.pressed, random);
       return Transition(next, [
         _play([LetterName(letter)]),
         const React(Reaction.pressed),
@@ -494,34 +801,120 @@ Transition _press(GameState state, Letter letter, Random random) {
       final answer = round.cue.answer(letter);
       if (stars == starsPerParty) {
         final found = FindItRound(round.cue, round.target, stars: stars);
-        return _party(GameState(found, state.phrases, shown: letter), answer, Reaction.correct, random);
+        return _party(
+          state.copyWith(round: found, shown: letter, pictured: found.picture),
+          [answer],
+          Reaction.correct,
+          random,
+        );
       }
       final next = FindItRound(round.cue, _pickTarget(letter, random), stars: stars);
-      final (praise, bag) = state.phrases.praise.draw(random);
-      return _answered(
-        GameState(
-          next,
-          Phrases(praise: bag, party: state.phrases.party),
-          shown: letter,
-          pictured: round.picture,
-        ),
-        [answer, Tone.chime, praise],
-        Reaction.correct,
-      );
+      return _praised(state.copyWith(round: next, shown: letter, pictured: round.picture), [answer], random);
 
     case final AbcOrderRound round:
       final expected = round.next;
       if (expected == null) throw StateError('a finished A to Z round only exists after its party starts');
       if (letter != expected) return _miss(state, round.copyWith(misses: round.misses + 1), letter, random);
       final advanced = AbcOrderRound(done: round.done + 1);
-      final next = GameState(advanced, state.phrases, shown: letter, pictured: letter.word);
+      final next = state.copyWith(round: advanced, shown: letter, pictured: letter.word);
       final answer = IsFor(letter.word);
-      if (advanced.next == null) return _party(next, answer, Reaction.correct, random);
+      if (advanced.next == null) return _party(next, [answer], Reaction.correct, random);
       return _answered(next, [answer, Tone.chime], Reaction.correct);
+
+    case final SoundsRound round:
+      final target = round.target;
+      if (target == null) throw StateError('a finished Sounds round only exists after its party starts');
+      if (letter.phoneme != target.phoneme) {
+        return _answered(
+          state.copyWith(
+            round: round.copyWith(misses: round.misses + 1),
+            shown: letter,
+          ),
+          [LetterSays(letter), letter.phoneme, Tone.boop, _pick(Retry.values, random)],
+          Reaction.wrong,
+        );
+      }
+      final learner = state.learner!;
+      final progress = learner.progress.answered(
+        SoundItem(target),
+        learner.today,
+        firstTry: round.misses == 0 && round.waits == 0 && !round.isNew,
+        missed: round.misses > 0,
+      );
+      final queue = round.misses > 0 ? requeue(round.queue, round.index) : round.queue;
+      final next = _soundsAt(queue, round.index + 1, progress, random);
+      final answered = state.copyWith(
+        round: next,
+        learner: learner.withProgress(progress),
+        shown: letter,
+        pictured: letter.keyWord,
+      );
+      final answer = [LetterSays(letter), letter.phoneme, SayWord(letter.keyWord)];
+      final save = SaveProgress(learner.profileId, progress);
+      if (next.target == null) return _party(answered, answer, Reaction.correct, random).and(save);
+      return _praised(answered, answer, random).and(save);
+
+    case final SpellRound round:
+      final (next, box) = (round.next, round.box);
+      if (next == null || box == null) throw StateError('a spelled word waits in Settling or a party');
+      if (letter != next) {
+        return _answered(state.copyWith(round: round.copyWith(misses: round.misses + 1, slipped: true)), [
+          Tone.boop,
+          SayWord(round.word.word),
+          box.phoneme,
+        ], Reaction.wrong);
+      }
+      final typed = round.copyWith(typed: round.typed + 1, helped: round.helped || round.hint != null);
+      if (typed.box != box) return _spelled(state, typed.copyWith(misses: 0, waits: 0), box, random);
+      return Transition(state.copyWith(round: typed), const [React(Reaction.pressed), WatchIdle()]);
   }
 }
 
-Transition _party(GameState state, Clip answer, Reaction reaction, Random random) {
+/// [round] has just filled [box]. When the word is done, says every sound and the word, and stores the answer.
+Transition _spelled(GameState state, SpellRound round, Grapheme box, Random random) {
+  if (!round.done) {
+    return Transition(state.copyWith(round: round), [
+      _play([box.phoneme]),
+      const React(Reaction.pressed),
+      const WatchIdle(),
+    ]);
+  }
+  final learner = state.learner!;
+  final word = round.word;
+  final progress = learner.progress.answered(
+    WordItem(word),
+    learner.today,
+    firstTry: !round.slipped && !round.helped,
+    missed: round.slipped,
+  );
+  final queue = round.slipped ? requeue(round.queue, round.index) : round.queue;
+  final answered = state.copyWith(
+    round: round.copyWith(queue: queue),
+    learner: learner.withProgress(progress),
+  );
+  final answer = [for (final box in word.boxes) box.phoneme, SayWord(word.word)];
+  final save = SaveProgress(learner.profileId, progress);
+  if (round.index == queue.length - 1) return _party(answered, answer, Reaction.correct, random).and(save);
+  return _praised(answered, answer, random).and(save);
+}
+
+/// Says [answer], a chime and the next praise, then settles.
+Transition _praised(GameState state, List<Clip> answer, Random random) {
+  final (praise, bag) = state.phrases.praise.draw(random);
+  return _answered(
+    state.copyWith(
+      phrases: Phrases(praise: bag, party: state.phrases.party),
+    ),
+    [...answer, Tone.chime, praise],
+    Reaction.correct,
+  );
+}
+
+extension on Transition {
+  Transition and(Effect effect) => Transition(state, [...effects, effect]);
+}
+
+Transition _party(GameState state, List<Clip> answer, Reaction reaction, Random random) {
   final (line, bag) = state.phrases.party.draw(random);
   return Transition(
     state.copyWith(
@@ -529,7 +922,7 @@ Transition _party(GameState state, Clip answer, Reaction reaction, Random random
       phrases: Phrases(praise: state.phrases.praise, party: bag),
     ),
     [
-      _play([answer, Tone.fanfare, line]),
+      _play([...answer, Tone.fanfare, line]),
       React(reaction),
       const Celebrate(),
     ],
@@ -537,7 +930,7 @@ Transition _party(GameState state, Clip answer, Reaction reaction, Random random
 }
 
 Transition _miss(GameState state, Round round, Letter pressed, Random random) => _answered(
-  GameState(round, state.phrases, shown: pressed),
+  state.copyWith(round: round, shown: pressed, pictured: round.picture),
   [LetterName(pressed), Tone.boop, _pick(Retry.values, random)],
   Reaction.wrong,
 );
@@ -549,3 +942,6 @@ List<Effect> _orElse(List<Effect> effects, List<Effect> fallback) => effects.isE
 Letter _pickTarget(Letter? except, Random random) => _pick(Letter.values.where((it) => it != except).toList(), random);
 
 T _pick<T>(List<T> items, Random random) => items[random.nextInt(items.length)];
+
+bool _sameList<T>(List<T> a, List<T> b) =>
+    a.length == b.length && Iterable.generate(a.length).every((i) => a[i] == b[i]);

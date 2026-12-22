@@ -4,6 +4,7 @@ import 'package:abc_keys/game/clip.dart';
 import 'package:abc_keys/game/game.dart';
 import 'package:abc_keys/game/letter.dart';
 import 'package:abc_keys/game/mode.dart';
+import 'package:abc_keys/game/progress.dart';
 import 'package:flutter_test/flutter_test.dart' hide Retry;
 
 late Random random;
@@ -30,7 +31,7 @@ extension on GameState {
   Letter get sought => switch (round) {
     FindItRound(:final target) => target,
     AbcOrderRound(:final next) => next!,
-    ExploreRound() => throw StateError('Play has no letter to find'),
+    ExploreRound() || SoundsRound() || SpellRound() => throw StateError('only for Find and A to Z'),
   };
 
   GameState playAgain() => on(const CelebrationFinished()).state.on(const PlayAgain()).state;
@@ -84,8 +85,9 @@ void main() {
   });
 
   test('a mode button on the start screen starts that mode with its intro', () {
+    final withChild = startScreen.copyWith(learner: const Learner('child', Progress(), 1));
     for (final mode in Mode.values) {
-      final t = startScreen.on(ModeChosen(mode));
+      final t = withChild.on(ModeChosen(mode));
 
       expect(t.state.phase, isA<Playing>());
       expect(t.state.round.mode, mode);
@@ -96,6 +98,30 @@ void main() {
   test('the start screen ignores the play again button and a late celebration end', () {
     for (final event in [const PlayAgain(), const CelebrationFinished()]) {
       expectNoChange(startScreen.on(event), startScreen);
+    }
+  });
+
+  test('home from any phase of a round goes to the start screen with a greeting, keeps the child, and late waits do '
+      'nothing there', () {
+    const child = Learner('child', Progress(), 1);
+    final finding = start(Mode.findIt).copyWith(learner: child);
+    final settling = finding.press(finding.otherThanTarget()).state;
+    final party = askingToPlayAgain(Mode.findIt).copyWith(phase: const Celebrating());
+    final choosing = start(Mode.sounds);
+    for (final state in [finding, settling, party, askingToPlayAgain(Mode.picture), choosing]) {
+      final t = state.on(const GoHome());
+      final hello = (t.state.phase as Welcome).hello;
+
+      expect(t.state.round, const ExploreRound());
+      expect(t.state.shown, isNull);
+      expect(t.state.learner, state.learner);
+      expect(t.state.phrases, state.phrases);
+      expect(t.effects, [
+        Play([hello]),
+      ]);
+      for (final event in [const Settled(), const Idle(), const CelebrationFinished()]) {
+        expectNoChange(t.state.on(event), t.state, reason: '$event');
+      }
     }
   });
 

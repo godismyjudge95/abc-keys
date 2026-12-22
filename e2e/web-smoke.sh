@@ -7,6 +7,9 @@
 set -euo pipefail
 
 URL="${1:-http://127.0.0.1:8767/}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Every spoken clip in tools/clips.tsv, and the three tones.
+CLIPS=$(($(grep -cv -e '^#' -e '^$' "$ROOT/tools/clips.tsv") + 3))
 OUT="${OUT:-$(mktemp -d)}"
 export AGENT_BROWSER_SESSION="${AGENT_BROWSER_SESSION:-abc-keys-smoke}"
 fails=0
@@ -17,7 +20,9 @@ js() { agent-browser eval "$1" | tr -d '"'; }
 shot() { agent-browser screenshot "$OUT/$1.png" >/dev/null; }
 
 # Counts sound by its loudness: every node that plays into the speakers also plays into one analyser.
+# The browser keeps 250 resource timings by default, fewer than the game's files.
 PROBE='(() => {
+  performance.setResourceTimingBufferSize(5000);
   const connect = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (target, ...rest) {
     if (target instanceof AudioDestinationNode) {
@@ -40,11 +45,15 @@ loudest() { # the highest loudness seen over $1 seconds
 
 echo "$PROBE" > "$OUT/probe.js"
 agent-browser close >/dev/null 2>&1 || true
-agent-browser --init-script "$OUT/probe.js" set viewport 1280 720 >/dev/null
+# Just after a close the browser can fail to start, so it gets a few tries.
+for try in 1 2 3; do
+  agent-browser --init-script "$OUT/probe.js" set viewport 1280 720 >/dev/null && break
+  [ "$try" -lt 3 ] && sleep 2 || exit 1
+done
 agent-browser open "$URL" >/dev/null
 # Ready once every clip has downloaded; the game then needs a moment to decode the last ones.
 ready='performance.getEntriesByType("resource").filter(e => e.name.endsWith(".wav")).length'
-for _ in $(seq 120); do [ "$(js "$ready")" -ge 142 ] 2>/dev/null && break; sleep 0.5; done
+for _ in $(seq 400); do [ "$(js "$ready")" -ge "$CLIPS" ] 2>/dev/null && break; sleep 0.5; done
 sleep 2
 shot start
 
@@ -54,10 +63,14 @@ check "every file comes from the site" \
 check "the page is cross-origin isolated" "$(js 'crossOriginIsolated')" true
 check "the sound waits for the first key" "$(js 'window.miniaudio.devices[0].webaudio.state')" suspended
 
+# The letter's name is short and starts within moments of the key, so the page listens from before the key.
+js 'window.__max = 0; window.__listen = setInterval(() => window.__max = Math.max(window.__max, window.__loud()), 50); 1' >/dev/null
 agent-browser press m >/dev/null
-sleep 0.3
-check "the first key starts the sound" "$(js 'window.miniaudio.devices[0].webaudio.state')" running
-if [ "$(loudest 1.5)" -gt 5 ]; then ok "a letter key makes a sound"; else fail "a letter key makes a sound"; fi
+state=suspended
+for _ in $(seq 10); do sleep 0.2; state="$(js 'window.miniaudio.devices[0].webaudio.state')"; [ "$state" = running ] && break; done
+check "the first key starts the sound" "$state" running
+sleep 1
+if [ "$(js 'clearInterval(window.__listen); window.__max')" -gt 5 ]; then ok "a letter key makes a sound"; else fail "a letter key makes a sound"; fi
 shot play-m
 sleep 1
 if [ "$(loudest 1)" -le 1 ]; then ok "the sound stops after the letter's name"; else fail "the sound stops after the letter's name"; fi
@@ -67,7 +80,8 @@ for key in Tab Escape Backspace F5 F1 Alt; do agent-browser press "$key" >/dev/n
 sleep 0.5
 check "the keys the game keeps do not reach the browser" "$(js 'location.href + history.length')" "$before"
 
-for mode in find:256 abc:421 pictures:585; do
+# The rail's buttons at 1280 by 720, under the home button: Play, Find, A to Z, Pictures, Sounds, Spell.
+for mode in find:226 abc:333 pictures:440; do
   agent-browser mouse move 82 "${mode#*:}" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null
   sleep 3
   shot "mode-${mode%%:*}"
@@ -75,6 +89,13 @@ done
 agent-browser press q >/dev/null
 sleep 0.4
 shot pictures-wrong
+
+# With no child yet, Sounds and Spell make one and start at once.
+for mode in sounds:547 spell:654; do
+  agent-browser mouse move 82 "${mode#*:}" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null
+  sleep 3
+  shot "mode-${mode%%:*}"
+done
 
 agent-browser set viewport 390 844 >/dev/null
 sleep 1

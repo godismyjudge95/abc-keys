@@ -1,8 +1,9 @@
 import 'letter.dart';
 import 'mode.dart';
+import 'phonics.dart';
 
 /// One recorded line. [rawName] names its file in assets/audio; tools/clips.tsv and tools/gen-audio.sh use the same names.
-sealed class Clip {
+abstract class Clip {
   const Clip();
 
   String get rawName;
@@ -20,6 +21,13 @@ sealed class Clip {
     ...Hello.values,
     ...Start.values,
     ...Tone.values,
+    ...Phoneme.values,
+    for (final letter in Letter.values) LetterSays(letter),
+    ...AskSound.values,
+    ...Line.values,
+    for (final word in {for (final letter in Letter.values) letter.keyWord, for (final it in spellWords) it.word})
+      SayWord(word),
+    for (final it in spellWords) AskSpell(it.word),
   ];
 }
 
@@ -113,6 +121,84 @@ final class IsFor extends Clip {
 
   @override
   String toString() => 'IsFor(${word.text})';
+}
+
+/// "S says", before the letter's sound.
+final class LetterSays extends Clip {
+  const LetterSays(this.letter);
+
+  final Letter letter;
+
+  @override
+  String get rawName => 'says_${letter.lower}';
+
+  @override
+  bool operator ==(Object other) => other is LetterSays && other.letter == letter;
+
+  @override
+  int get hashCode => Object.hash(LetterSays, letter);
+
+  @override
+  String toString() => 'LetterSays(${letter.char})';
+}
+
+/// "Map!": the word alone.
+final class SayWord extends Clip {
+  const SayWord(this.word);
+
+  final Word word;
+
+  @override
+  String get rawName => 'say_${word.key}';
+
+  @override
+  bool operator ==(Object other) => other is SayWord && other.word == word;
+
+  @override
+  int get hashCode => Object.hash(SayWord, word);
+
+  @override
+  String toString() => 'SayWord(${word.text})';
+}
+
+/// "Map! Can you spell map?"
+final class AskSpell extends Clip {
+  const AskSpell(this.word);
+
+  final Word word;
+
+  @override
+  String get rawName => 'spell_${word.key}';
+
+  @override
+  bool operator ==(Object other) => other is AskSpell && other.word == word;
+
+  @override
+  int get hashCode => Object.hash(AskSpell, word);
+
+  @override
+  String toString() => 'AskSpell(${word.text})';
+}
+
+/// The question before a sound in Sounds mode: "Which letter says" /s/?
+enum AskSound implements Clip {
+  which,
+  find;
+
+  @override
+  String get rawName => 'ask_sound_$name';
+}
+
+/// Lines said in one place only.
+enum Line implements Clip {
+  /// Before a sound the child has not met.
+  newLetter,
+
+  /// Over the children's animals, before Sounds or Spell.
+  whoIsPlaying;
+
+  @override
+  String get rawName => _snake(name);
 }
 
 /// After a correct press that does not end the round.

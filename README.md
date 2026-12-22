@@ -17,6 +17,12 @@ It runs as an Android app (for a phone or tablet with a USB keyboard) and in a d
 | ![Find mode with a keyboard hint](docs/media/find-hint.png) | **Find.** Owlivia asks for a letter. After a wrong press or a long wait, a small keyboard lights up the right area, then the right key. Five stars make a party. |
 | ![A to Z mode](docs/media/abc-order.png) | **A to Z.** Find the letters in order. Each one says what it is for: "D is for dog." |
 | ![Pictures mode](docs/media/pictures.png) | **Pictures.** Owlivia shows a picture and asks which letter it starts with. |
+| ![Sounds mode after a right answer](docs/media/sounds.png) | **Sounds.** Owlivia says a letter sound, "sss", and the child presses the letter that makes it. A letter the child has not met yet is shown first: "Here is a new letter! S says sss." After an answer she says the letter's sound and a word with it: "S says sss. Sun!" |
+| ![Spell mode with a word done](docs/media/spell.png) | **Spell.** Owlivia shows a picture and says the word, and the child types the whole word into one box for each sound. "duck" has three boxes: d, u, ck. Each filled box says its sound. The word is shown only when it is done. |
+| ![Who is playing](docs/media/who-is-playing.png) | **Children.** Each child has an animal and their own progress in Sounds and Spell. With two or more children, Owlivia asks who is playing; tap the animal above the game to change. |
+| ![Grown-up screen](docs/media/grown-ups.png) | **Grown-ups.** Press and hold the gear at the top left of the start screen for two seconds. It shows each child's level, which letters are new, being learned or known, and how many words are known. You can set a child's level, and add or remove a child. To go back to the start screen during play, press and hold the house above the mode buttons for two seconds. |
+
+Sounds and Spell teach reading in the order research supports: letter sounds in sets (s a t p, then i n m d, and so on), then whole words that use only the sounds learned so far. A sound or word is known after three right answers on the first try on two different days, and it comes back for review after 1, 3 and 7 days. A miss brings it back later in the same round. A new set of sounds opens when the child knows the set before it. The research and its sources are in [docs/phonics-research.md](docs/phonics-research.md).
 
 On a keyboard every key stays in the game, so a child can mash freely. In the browser, only F11 and F12 reach the browser, and keyboard shortcuts with Ctrl, Alt or Cmd do not count as presses. The full-screen button at the top right also locks the keyboard in Chrome and Edge. Hold Esc to leave full screen. Space or Enter repeats the last question, and so does a click on Owlivia.
 
@@ -57,7 +63,8 @@ The game rules are a pure function, `reduce(state, event) → (state, effects)`,
 
 | Folder | What it holds |
 | --- | --- |
-| `lib/game/` | Rules, letters, words, clips and timings. Pure Dart. |
+| `lib/game/` | Rules, letters, words, sounds, progress, clips and timings. Pure Dart. |
+| `lib/profiles/` | The children and where their progress is stored. |
 | `lib/game_controller.dart` | Runs effects with sound and timers. |
 | `lib/audio/` | Sound with [flutter_soloud](https://pub.dev/packages/flutter_soloud). |
 | `lib/ui/` | Screens, the Rive owl, the keyboard hint and the confetti. |
@@ -71,7 +78,7 @@ The layout is designed for a phone in landscape, 846 by 411 logical pixels. `Sta
 
 ## Changing the content
 
-**Sounds.** `tools/clips.tsv` lists every spoken clip and its text. `voice/candy/` holds one source recording per clip, and both folders are kept so the clips can be made again. `tools/gen-audio.sh` converts them to `assets/audio/` (mono WAV, 22050 Hz, silence trimmed) and makes the tones. To use another voice, record one file per clip and run `VOICE_DIR=path/to/recordings tools/gen-audio.sh`. `ENGINE=macos_say tools/gen-audio.sh` makes a quick draft with the macOS voice.
+**Sounds.** `tools/clips.tsv` lists every spoken clip and its text. `voice/candy/` holds one source recording per clip, and both folders are kept so the clips can be made again. `tools/gen-audio.sh` converts them to `assets/audio/` (mono WAV, 22050 Hz, silence trimmed) and makes the tones. To use another voice, record one file per clip and run `VOICE_DIR=path/to/recordings tools/gen-audio.sh`. `ENGINE=macos_say tools/gen-audio.sh` makes a quick draft with the macOS voice. A clip with no recording yet gets a macOS draft with a warning, so new clips work before they are recorded. The voice adds an "uh" to most single sounds it says alone, so `tools/cut-sounds.sh` cuts those sounds (the vowels, the stops, and sh, th, ng, ks, kw) out of Candy's word recordings; run it before `tools/gen-audio.sh`.
 
 **Pictures.** `tools/pictures.tsv` maps each word to an image from Microsoft's Fluent Emoji. `tools/fetch-pictures.sh` downloads them to `assets/pictures/`.
 

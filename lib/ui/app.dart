@@ -8,10 +8,13 @@ import 'package:rive/rive.dart' as rive;
 import '../audio/sound_board.dart';
 import '../game/game.dart';
 import '../game/letter.dart';
+import '../game/phonics.dart';
 import '../game_controller.dart';
 import '../keys.dart';
 import '../platform/browser.dart';
+import '../profiles/profiles.dart';
 import 'game_screen.dart';
+import 'grown_up_screen.dart';
 import 'mode_button.dart';
 import 'owl.dart';
 import 'stage.dart';
@@ -50,6 +53,7 @@ class _RootState extends State<_Root> {
   GameController? _game;
   AppLifecycleListener? _lifecycle;
   final _focus = FocusNode();
+  var _grownUp = false;
 
   @override
   void didChangeDependencies() {
@@ -59,9 +63,13 @@ class _RootState extends State<_Root> {
 
   Future<void> _load() async {
     _progress = 0.01;
+    final words = {
+      for (final letter in Letter.values) ...[letter.word, letter.keyWord],
+      for (final it in spellWords) it.word,
+    };
     final pictures = Future.wait([
-      for (final letter in Letter.values)
-        precacheImage(AssetImage('assets/pictures/${letter.word.picture}.png'), context),
+      for (final word in words) precacheImage(AssetImage('assets/pictures/${word.picture}.png'), context),
+      for (final avatar in Avatar.values) precacheImage(AssetImage('assets/pictures/${avatar.picture}.png'), context),
     ]);
     final owl = await Character.load();
     await pictures;
@@ -79,6 +87,7 @@ class _RootState extends State<_Root> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (leftToSystem(event.logicalKey)) return KeyEventResult.ignored;
+    if (_grownUp) return KeyEventResult.handled;
     final keyboard = HardwareKeyboard.instance;
     final shortcut = keyboard.isControlPressed || keyboard.isAltPressed || keyboard.isMetaPressed;
     final gameEvent = gameEventFor(event, withShortcutModifier: shortcut);
@@ -110,6 +119,8 @@ class _RootState extends State<_Root> {
               Stage(
                 child: game == null || owl == null
                     ? _Loading(progress: _progress)
+                    : _grownUp
+                    ? GrownUpScreen(game: game, onClose: () => setState(() => _grownUp = false))
                     : ListenableBuilder(listenable: game, builder: (context, _) => _screen(game, owl)),
               ),
               if (Browser.available) ...[
@@ -118,7 +129,7 @@ class _RootState extends State<_Root> {
                 if (game != null)
                   ListenableBuilder(
                     listenable: game,
-                    builder: (context, _) => game.state.phase is Welcome
+                    builder: (context, _) => game.state.phase is Welcome && !_grownUp
                         ? const Positioned(top: 6, left: 0, right: 0, child: Center(child: _AppLink()))
                         : const SizedBox.shrink(),
                   ),
@@ -135,8 +146,17 @@ class _RootState extends State<_Root> {
           owl: owl,
           onModeChosen: (mode) => game.onEvent(ModeChosen(mode)),
           onOwlTapped: () => game.onEvent(const Repeat()),
+          onGrownUp: () => setState(() => _grownUp = true),
         )
-      : GameScreen(state: game.state, pulse: game.pulse, owl: owl, onEvent: game.onEvent);
+      : GameScreen(
+          state: game.state,
+          pulse: game.pulse,
+          owl: owl,
+          onEvent: game.onEvent,
+          profiles: game.profiles,
+          learner: game.learner,
+          onLearnerChosen: game.chooseLearner,
+        );
 }
 
 class _Loading extends StatelessWidget {

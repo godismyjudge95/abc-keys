@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 import '../game/clip.dart';
@@ -23,6 +24,9 @@ abstract interface class Sounds {
 final class SoundBoard implements Sounds {
   SoundBoard._(this._sources);
 
+  /// How many clip files download at once.
+  static const _fetchLanes = 8;
+
   final Map<Clip, AudioSource> _sources;
   SoundHandle? _playing;
   var _muted = false;
@@ -33,10 +37,19 @@ final class SoundBoard implements Sounds {
   static Future<SoundBoard> load({required void Function(double) onProgress}) async {
     final soloud = SoLoud.instance;
     if (!soloud.isInitialized) await soloud.init();
-    // One at a time: on the web, many loads at once never finish.
+    // On the web each file is a network round trip, so the files download [_fetchLanes] at a time: each download
+    // starts when the one [_fetchLanes] places before it ends. The engine still takes them one at a time, as on the
+    // web many engine loads at once never finish.
+    final paths = [for (final clip in Clip.all) 'assets/audio/${clip.rawName}.wav'];
+    final files = <Future<ByteData>>[];
+    for (final (i, path) in paths.indexed) {
+      final turn = i < _fetchLanes ? Future<void>.value() : files[i - _fetchLanes];
+      files.add(turn.then((_) => rootBundle.load(path))..ignore());
+    }
     final sources = <Clip, AudioSource>{};
     for (final (i, clip) in Clip.all.indexed) {
-      sources[clip] = await soloud.loadAsset('assets/audio/${clip.rawName}.wav');
+      final file = await files[i];
+      sources[clip] = await soloud.loadMem(paths[i], file.buffer.asUint8List(file.offsetInBytes, file.lengthInBytes));
       onProgress((i + 1) / Clip.all.length);
     }
     return SoundBoard._(sources);
