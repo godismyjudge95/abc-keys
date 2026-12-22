@@ -17,6 +17,7 @@ abstract class Clip {
     for (final letter in Letter.values) IsFor(letter.word),
     ...Praise.values,
     ...Retry.values,
+    ...Calm.values,
     ...Party.values,
     ...Again.values,
     ...Hello.values,
@@ -253,6 +254,17 @@ enum Retry implements Clip {
 
   @override
   String get rawName => 'retry_${_snake(name)}';
+}
+
+/// Before the next prompt, after the child mashed the keys or kept guessing.
+enum Calm implements Clip {
+  oneKey,
+  listenFirst,
+  stopAndThink,
+  noRush;
+
+  @override
+  String get rawName => 'calm_${_snake(name)}';
 }
 
 /// At the start of a party.

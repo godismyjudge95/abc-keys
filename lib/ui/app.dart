@@ -11,6 +11,7 @@ import '../game/game.dart';
 import '../game/letter.dart';
 import '../game/phonics.dart';
 import '../game_controller.dart';
+import '../input/key_gate.dart';
 import '../keys.dart';
 import '../platform/browser.dart';
 import '../platform/new_build.dart';
@@ -55,6 +56,7 @@ class _RootState extends State<_Root> {
   var _progress = 0.0;
   rive.File? _owl;
   GameController? _game;
+  KeyGate? _keys;
   AppLifecycleListener? _lifecycle;
   final _focus = FocusNode();
   var _grownUp = false;
@@ -93,6 +95,7 @@ class _RootState extends State<_Root> {
     final sounds = await SoundBoard.load(onProgress: (share) => setState(() => _progress = 0.1 + 0.9 * share));
     final game = await GameController.start(sounds);
     _lifecycle = AppLifecycleListener(onHide: game.onHidden, onShow: game.onShown);
+    _keys = KeyGate(game.onEvent);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     setState(() {
       _owl = owl;
@@ -109,7 +112,7 @@ class _RootState extends State<_Root> {
     final keyboard = HardwareKeyboard.instance;
     final shortcut = keyboard.isControlPressed || keyboard.isAltPressed || keyboard.isMetaPressed;
     final gameEvent = gameEventFor(event, withShortcutModifier: shortcut);
-    if (gameEvent != null) _game?.onEvent(gameEvent);
+    if (gameEvent != null) _keys?.press(gameEvent);
     return KeyEventResult.handled;
   }
 
@@ -118,6 +121,7 @@ class _RootState extends State<_Root> {
     _lifecycle?.dispose();
     _updates?.dispose();
     _updater?.dispose();
+    _keys?.dispose();
     _game?.dispose();
     _focus.dispose();
     super.dispose();

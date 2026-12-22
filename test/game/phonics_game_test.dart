@@ -376,4 +376,46 @@ void main() {
       expect((record.streak, record.lastSeen), (0, today));
     });
   });
+
+  group('Mashing and guessing', () {
+    test('mashing does not answer or cut off the prompt; once it stops, a calm line comes before the prompt', () {
+      final mashed = sounds('mats').on(const Mashing());
+      expect(mashed.effects, [const Settle()], reason: 'no Play, so what is said goes on');
+      expect(mashed.state.phase, const Settling(calm: true));
+      expect(mashed.state.sounds.misses, 0, reason: 'a mash is not a miss');
+      final again = mashed.state.on(const Mashing());
+      expect(again.effects, [const Settle()], reason: 'more mashing starts the quiet again');
+      final prompted = again.state.on(const Settled());
+      final played = prompted.played();
+      expect(played.first, isA<Calm>());
+      expect(played.sublist(1), [AskSound.find, Phoneme.m]);
+      expect(prompted.state.phase, isA<Playing>());
+    });
+
+    test('mashing on the menu, at a party or at "play again" does nothing', () {
+      final menu = welcome(Hello.pickAGame);
+      expect(menu.on(const Mashing()).state, menu);
+      expect(menu.on(const Mashing()).effects, isEmpty);
+    });
+
+    test('a few keys while an answer is said are fine; more is guessing, and gets a calm line', () {
+      var state = sounds('mats').press('q').state;
+      for (var i = 0; i < guessPresses; i++) {
+        state = state.press('z').state;
+      }
+      expect(state.phase, const Settling(presses: guessPresses));
+      expect(state.on(const Settled()).played().first, isNot(isA<Calm>()));
+      state = state.press('z').state;
+      expect((state.phase as Settling).calm, isTrue);
+      expect(state.on(const Settled()).played().first, isA<Calm>());
+    });
+
+    test('only the first key after a miss can answer early; a guesser must wait for the question', () {
+      final missed = sounds('mats').press('q').state;
+      expect(missed.press('m').state.sounds.index, 1, reason: 'the first key, if right, still counts');
+      final guessing = missed.press('z').state.press('m');
+      expect(guessing.state.sounds.index, 0, reason: 'a right key after other guesses does not count');
+      expect(guessing.state.phase, isA<Settling>());
+    });
+  });
 }

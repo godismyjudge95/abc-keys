@@ -754,7 +754,10 @@ void main() {
     expect(mashed.findIt.stars, 0);
     expect(mashed.findIt.target, target);
     expect(mashed.shown, letter(wrong).grapheme);
-    expect(mashed.on(const Settled()).played(), [FindLetter(target)]);
+    final prompt = mashed.on(const Settled()).played();
+    expect(prompt.last, FindLetter(target));
+    // Three keys or more after the answer are guessing, and a calm line comes first.
+    if (mash.length > guessPresses) expect(prompt.first, isA<Calm>());
   });
 
   test('abc order A pressed twice counts no miss on B', () {
