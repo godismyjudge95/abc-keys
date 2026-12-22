@@ -12,16 +12,17 @@ mkdir -p "$OUT"
 
 shot() { agent-browser screenshot "$TMP/$1.png" >/dev/null && ffmpeg -loglevel error -y -i "$TMP/$1.png" -vf scale=960:-1 "$OUT/$1.png"; }
 press() { for k in "$@"; do agent-browser press "$k" >/dev/null; sleep "${GAP:-0.9}"; done; }
-# The rail's buttons at 1280 by 720, from the top: Play, Find, A to Z, Pictures.
+# The rail's buttons at 1280 by 720, from the top: Play, Find, A to Z, Pictures, Sounds, Spell.
 rail() {
-  local y; case "$1" in play) y=90 ;; find) y=256 ;; abc) y=421 ;; pictures) y=585 ;; esac
+  local y; case "$1" in play) y=70 ;; find) y=186 ;; abc) y=302 ;; pictures) y=418 ;; sounds) y=534 ;; spell) y=650 ;; esac
   agent-browser mouse move 82 "$y" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null; sleep 2.5
 }
 
 agent-browser set viewport 1280 720 >/dev/null
 agent-browser open "$URL" >/dev/null
-ready='performance.getEntriesByType("resource").filter(e => e.name.endsWith(".wav")).length'
-for _ in $(seq 120); do [ "$(agent-browser eval "$ready" | tr -d '"')" -ge 142 ] 2>/dev/null && break; sleep 0.5; done
+CLIPS=$(($(grep -cv -e '^#' -e '^$' "$(dirname "$0")/clips.tsv") + 3))
+ready='performance.setResourceTimingBufferSize(5000); performance.getEntriesByType("resource").filter(e => e.name.endsWith(".wav")).length'
+for _ in $(seq 400); do [ "$(agent-browser eval "$ready" | tr -d '"')" -ge "$CLIPS" ] 2>/dev/null && break; sleep 0.5; done
 sleep 3
 shot start
 press a # leaves the start screen, which has no rail
