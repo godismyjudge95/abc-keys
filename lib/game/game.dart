@@ -752,7 +752,7 @@ List<Clip> _prompt(Round round) => switch (round) {
   AbcOrderRound(:final next) => [if (next != null) FindLetter(next)],
   SoundsRound(:final target?, :final isNew, :final misses, :final ask) => [
     if (isNew && misses == 0) ...[Line.newLetter, ..._says(target), SayWord(target.keyWord)],
-    ask,
+    _asking(target, ask),
     target.phoneme,
   ],
   SoundsRound() => const [],
@@ -767,14 +767,17 @@ List<Clip> _prompt(Round round) => switch (round) {
       SayWord(word.word),
       for (final box in word.boxes) box.phoneme,
     ],
-    if (misses >= 2) ..._says(box) else ...[AskSound.which, box.phoneme],
+    if (misses >= 2) ..._says(box) else ...[_asking(box, AskSound.which), box.phoneme],
   ],
   SpellRound() => const [],
 };
 
+/// The question for [sound]: [ask] for one letter, "Which letters say" for two.
+Clip _asking(Grapheme sound, AskSound ask) => sound.letters.length > 1 ? Line.whichLettersSay : ask;
+
 /// The clip that starts the question itself. A new sound is taught first, so its question starts at [SoundsRound.ask].
 Clip? _questionStart(Round round) => switch (round) {
-  SoundsRound(target: _?, :final ask) => ask,
+  SoundsRound(:final target?, :final ask) => _asking(target, ask),
   _ => _prompt(round).firstOrNull,
 };
 

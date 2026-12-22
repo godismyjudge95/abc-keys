@@ -189,7 +189,7 @@ void main() {
   });
 
   group('Sounds with two-letter spellings', () {
-    test('a new one is shown and introduced as a new letter: "S... H says shh"', () {
+    test('a new one is introduced as a new letter, "S... H says shh", and asked with "Which letters say"', () {
       final round = SoundsRound([sound('sh'), sound('a')], isNew: true, ask: AskSound.which);
       expect(playing(round).on(const Repeat()).played(), [
         Line.newLetter,
@@ -197,7 +197,7 @@ void main() {
         LetterSays(letter('h')),
         Phoneme.sh,
         const SayWord(Word('ship')),
-        AskSound.which,
+        Line.whichLettersSay,
         Phoneme.sh,
       ]);
     });
@@ -291,7 +291,9 @@ void main() {
     });
 
     test('a two-letter box fills on its second key and says one sound', () {
-      final state = playing(SpellRound([word('duck'), word('map')])).type('du');
+      final u = playing(SpellRound([word('duck'), word('map')])).type('d').press('u');
+      expect(u.played(), [Phoneme.u, Line.whichLettersSay, Phoneme.k], reason: 'two letters make the next sound');
+      final state = u.state;
       final c = state.press('c');
       expect(c.played(), isEmpty);
       expect(c.state.spell.box, word('duck').boxes.last);
