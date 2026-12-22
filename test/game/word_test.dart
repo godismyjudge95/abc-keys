@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:abc_keys/game/families.dart';
 import 'package:abc_keys/game/letter.dart';
 import 'package:abc_keys/game/phonics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,7 @@ void main() {
     final words = {
       for (final letter in Letter.values) ...[letter.word, letter.keyWord],
       for (final it in spellWords) it.word,
+      for (final family in families) ...family.words,
     };
     expect(manifest..sort(), words.map((it) => it.picture).toList()..sort());
     final missing = manifest.where((it) => !File('assets/pictures/$it.png').existsSync()).toList();

@@ -1,4 +1,4 @@
-# Word pictures (Pictures, Sounds and Spell): picture name (assets/pictures/<name>.png) TAB path in github.com/microsoft/fluentui-emoji. Names must match Word.picture. Optional third column <art>: redraw from tools/art/<art>.svg; the path - means no emoji.
+# Word pictures (Pictures, Sounds, Spell, Words and Families): picture name (assets/pictures/<name>.png) TAB path in github.com/microsoft/fluentui-emoji. Names must match Word.picture. Optional third column <art>: redraw from tools/art/<art>.svg; the path - means no emoji.
 picture_apple	assets/Red apple/3D/red_apple_3d.png
 picture_banana	assets/Banana/3D/banana_3d.png
 picture_cat	assets/Cat/3D/cat_3d.png
@@ -64,6 +64,13 @@ picture_nest	assets/Nest with eggs/3D/nest_with_eggs_3d.png
 picture_frog	assets/Frog/3D/frog_3d.png
 picture_crab	assets/Crab/3D/crab_3d.png
 picture_drum	assets/Drum/3D/drum_3d.png
+# Families words.
+picture_fan	assets/Folding hand fan/3D/folding_hand_fan_3d.png
+picture_pan	assets/Cooking/3D/cooking_3d.png
+picture_hen	assets/Chicken/3D/chicken_3d.png
+picture_lock	assets/Locked/3D/locked_3d.png
+picture_wing	assets/Wing/3D/wing_3d.png
+picture_king	assets/Prince/Default/3D/prince_3d_default.png
 # Children's animals on the who-is-playing and grown-up screens. Names must match Avatar.picture.
 avatar_fox	assets/Fox/3D/fox_3d.png
 avatar_panda	assets/Panda/3D/panda_3d.png
