@@ -1,0 +1,189 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:abc_keys/game/letter.dart';
+import 'package:abc_keys/game/phonics.dart';
+import 'package:abc_keys/game/progress.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+SoundItem sound(String c) => SoundItem(Letter.of(c));
+
+WordItem word(String text) => WordItem(spellWords.firstWhere((it) => it.word.text == text));
+
+const today = 20000;
+
+extension on Progress {
+  Progress right(Item item, Day day) => answered(item, day, firstTry: true, missed: false);
+
+  /// Three first-try answers on two days, ending on [day].
+  Progress master(Item item, [Day day = today]) => right(item, day - 1).right(item, day).right(item, day);
+}
+
+void main() {
+  late Random random;
+  setUp(() => random = Random(7));
+
+  group('mastery', () {
+    test('needs three first-try answers on at least two days', () {
+      final sameDay = const Progress().right(sound('s'), today).right(sound('s'), today).right(sound('s'), today);
+      expect(sameDay.stageOf(sound('s')), ItemStage.learning);
+      expect(sameDay.right(sound('s'), today + 1).stageOf(sound('s')), ItemStage.mastered);
+    });
+
+    test('a miss makes the item a learning item again', () {
+      final mastered = const Progress().master(sound('s'));
+      final missed = mastered.answered(sound('s'), today, firstTry: false, missed: true);
+      expect(missed.records[sound('s')], const ItemRecord(lastSeen: today));
+      expect(missed.stageOf(sound('s')), ItemStage.learning);
+    });
+
+    test('an answer with help counts as seen and keeps the streak', () {
+      final p = const Progress()
+          .right(sound('s'), today)
+          .answered(sound('s'), today + 1, firstTry: false, missed: false);
+      expect(p.records[sound('s')]!.streak, 1);
+      expect(p.records[sound('s')]!.lastSeen, today + 1);
+    });
+
+    test('keeps the last three days only', () {
+      var p = const Progress();
+      for (var day = today; day < today + 5; day++) {
+        p = p.right(sound('s'), day);
+      }
+      expect(p.records[sound('s')]!.days, [today + 2, today + 3, today + 4]);
+    });
+  });
+
+  group('review', () {
+    test('a newly mastered item is due the next day, then after 3 and 7 days, and stays at 7', () {
+      var p = const Progress().master(sound('s'));
+      expect(p.records[sound('s')]!.due, today + 1);
+      p = p.right(sound('s'), today + 1);
+      expect((p.records[sound('s')]!.reviewStep, p.records[sound('s')]!.due), (1, today + 4));
+      p = p.right(sound('s'), today + 2);
+      expect(p.records[sound('s')]!.due, today + 4, reason: 'an answer before the due day does not move it');
+      p = p.right(sound('s'), today + 4);
+      expect((p.records[sound('s')]!.reviewStep, p.records[sound('s')]!.due), (2, today + 11));
+      p = p.right(sound('s'), today + 11);
+      expect((p.records[sound('s')]!.reviewStep, p.records[sound('s')]!.due), (2, today + 18));
+    });
+  });
+
+  group('units', () {
+    test('start at 1, and the grown-up unit or a higher opened one counts', () {
+      expect(const Progress().unit, 1);
+      expect(const Progress(manualUnit: 4).unit, 4);
+      final opened = const Progress(manualUnit: 1).master(sound('s')).master(sound('a')).master(sound('t'));
+      expect(opened.unit, 2);
+      expect(opened.withManualUnit(5).unit, 5);
+      expect(opened.withManualUnit(99).manualUnit, 8);
+    });
+
+    test('a unit opens when all but one letter of the unit before are mastered', () {
+      final two = const Progress().master(sound('s')).master(sound('a'));
+      expect(two.autoUnit, 1);
+      expect(two.master(sound('p')).autoUnit, 2);
+    });
+
+    test('a unit opens only after the one before it', () {
+      final p = const Progress().master(sound('i')).master(sound('n')).master(sound('m'));
+      expect(p.autoUnit, 1, reason: 'unit 2 is not open');
+      expect(p.master(sound('s')).master(sound('a')).master(sound('t')).autoUnit, 3);
+    });
+
+    test('unit 5 needs two of the three single letters of unit 4', () {
+      var p = const Progress(manualUnit: 4);
+      for (final c in ['g', 'o', 'c']) {
+        p = p.master(sound(c));
+      }
+      expect(p.autoUnit, 1, reason: 'units 1 to 3 were set by hand');
+      p = const Progress();
+      for (final c in 'satpinmgoc'.split('')) {
+        p = p.master(sound(c));
+      }
+      expect(p.autoUnit, 4);
+      expect(p.master(sound('e')).autoUnit, 4);
+      expect(p.master(sound('e')).master(sound('u')).autoUnit, 5);
+    });
+
+    test('units 7 and 8 open by spell words', () {
+      var p = const Progress();
+      for (final letter in lettersInOrder.where((it) => it.unit <= 5)) {
+        p = p.master(SoundItem(letter));
+      }
+      for (final c in 'jvwxyz'.split('')) {
+        p = p.master(sound(c));
+      }
+      expect(p.autoUnit, 6);
+      p = p.master(word('map')).master(word('cat'));
+      expect(p.autoUnit, 6);
+      p = p.master(word('fox'));
+      expect(p.autoUnit, 7);
+      p = p.master(word('ship')).master(word('fish'));
+      expect(p.autoUnit, 7);
+      expect(p.master(word('ring')).autoUnit, 8);
+    });
+  });
+
+  group('lesson', () {
+    test('a new child gets the first sound first, then the rest of unit 1', () {
+      final lesson = const Progress().lesson(ItemKind.sound, today, random);
+      expect(lesson.first, sound('s'));
+      expect(lesson.length, lessonLength);
+      expect(lesson.take(4).toSet(), {sound('s'), sound('a'), sound('t'), sound('p')});
+      for (var i = 1; i < lesson.length; i++) {
+        expect(lesson[i], isNot(lesson[i - 1]), reason: 'no item twice in a row');
+      }
+    });
+
+    test('one new item, then learning items least recently seen first, then due reviews', () {
+      final p = const Progress(manualUnit: 2)
+          .right(sound('t'), today - 1)
+          .right(sound('s'), today - 3)
+          .right(sound('a'), today - 2)
+          .master(sound('p'), today - 1)
+          .master(sound('i'), today - 2)
+          .master(sound('n'), today + 4);
+      final lesson = p.lesson(ItemKind.sound, today, random);
+      expect(lesson, [sound('m'), sound('s'), sound('a'), sound('t'), sound('i')]);
+    });
+
+    test('fills with seen items before new ones', () {
+      final p = const Progress(manualUnit: 2).master(sound('s')).master(sound('a')).master(sound('t'));
+      final lesson = p.lesson(ItemKind.sound, today, random);
+      expect(lesson.first, sound('p'));
+      expect(lesson.skip(1).take(3).toSet(), {sound('s'), sound('a'), sound('t')});
+    });
+
+    test('sounds come from open units up to 6, words from units up to the child unit or 3', () {
+      final sounds = const Progress(manualUnit: 8).lesson(ItemKind.sound, today, random);
+      expect(sounds.first, sound('s'));
+      final words = const Progress().lesson(ItemKind.word, today, random);
+      expect(words.first, word('map'));
+      expect(words.every((it) => it.unit <= 3), isTrue);
+      final seenAll = spellWords.where((it) => it.unit <= 3).fold(const Progress(), (p, w) => p.right(WordItem(w), 1));
+      expect(seenAll.lesson(ItemKind.word, today, random).every((it) => it.unit <= 3), isTrue);
+    });
+
+    test('a missed item comes back after two other items, or at the end', () {
+      expect(requeue(['a', 'b', 'c', 'd', 'e'], 0), ['a', 'b', 'c', 'a', 'd', 'e']);
+      expect(requeue(['a', 'b', 'c', 'd', 'e'], 3), ['a', 'b', 'c', 'd', 'e', 'd']);
+    });
+  });
+
+  test('progress survives a JSON round trip, and unknown items are dropped', () {
+    final p = const Progress(manualUnit: 3).master(sound('s')).right(word('duck'), today);
+    final json = jsonDecode(jsonEncode(p.toJson())) as Map<String, Object?>;
+    expect(json['v'], 1);
+    expect(Progress.fromJson(json), p);
+    (json['records'] as Map<String, Object?>)['word:spaceship'] = {
+      'streak': 1,
+      'days': [1],
+      'lastSeen': 1,
+      'reviewStep': 0,
+      'due': null,
+    };
+    expect(Progress.fromJson(json), p);
+    expect(Progress.fromJson({'v': 2}), const Progress());
+  });
+}
