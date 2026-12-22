@@ -1,12 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:abc_keys/game/letter.dart';
 import 'package:abc_keys/game/phonics.dart';
 import 'package:abc_keys/game/progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-SoundItem sound(String c) => SoundItem(Letter.of(c));
+SoundItem sound(String text) => SoundItem(Grapheme.of(text));
 
 WordItem word(String text) => WordItem(spellWords.firstWhere((it) => it.word.text == text));
 
@@ -109,10 +108,7 @@ void main() {
     test('units 7 and 8 open by spell words', () {
       var p = const Progress();
       for (final letter in lettersInOrder.where((it) => it.unit <= 5)) {
-        p = p.master(SoundItem(letter));
-      }
-      for (final c in 'jvwxyz'.split('')) {
-        p = p.master(sound(c));
+        p = p.master(SoundItem(letter.grapheme));
       }
       expect(p.autoUnit, 6);
       p = p.master(word('map')).master(word('cat'));
@@ -122,6 +118,23 @@ void main() {
       p = p.master(word('ship')).master(word('fish'));
       expect(p.autoUnit, 7);
       expect(p.master(word('ring')).autoUnit, 8);
+    });
+
+    test('unit 7 also opens by all but one letter of unit 6, and unit 8 still needs words', () {
+      var p = const Progress();
+      for (final letter in lettersInOrder.where((it) => it.unit <= 5)) {
+        p = p.master(SoundItem(letter.grapheme));
+      }
+      for (final c in 'jvwxy'.split('')) {
+        p = p.master(sound(c));
+      }
+      expect(p.autoUnit, 6);
+      p = p.master(sound('z'));
+      expect(p.autoUnit, 7);
+      for (final c in ['sh', 'ch', 'th', 'ng']) {
+        p = p.master(sound(c));
+      }
+      expect(p.autoUnit, 7);
     });
   });
 
@@ -190,6 +203,23 @@ void main() {
       expect(lowers.length, greaterThan(5), reason: 'lower letters vary from lesson to lesson');
     });
 
+    test('a level 7 child meets sh ch th ng, at most two new ones in a lesson, with lower sounds as review', () {
+      final digraphs = {sound('sh'), sound('ch'), sound('th'), sound('ng')};
+      final p = const Progress(manualUnit: 7);
+      for (var seed = 0; seed < 30; seed++) {
+        final lesson = p.lesson(ItemKind.sound, today, Random(seed));
+        expect(lesson.length, lessonLength);
+        expect(lesson.where((it) => it.unit == 7).toSet(), {sound('sh'), sound('ch')}, reason: 'in teaching order');
+        expect(lesson.where((it) => it.unit < 7).toSet().length, 3);
+        for (var i = 1; i < lesson.length; i++) {
+          expect(lesson[i], isNot(lesson[i - 1]));
+        }
+      }
+      final seen = p.right(sound('sh'), today - 1).right(sound('ch'), today - 1);
+      final next = seen.lesson(ItemKind.sound, today, random).toSet();
+      expect(next.intersection(digraphs), {sound('sh'), sound('ch'), sound('th'), sound('ng')});
+    });
+
     test('a new child spells five of the open words, different ones in different lessons', () {
       final seen = <Item>{};
       for (var seed = 0; seed < 30; seed++) {
@@ -208,9 +238,10 @@ void main() {
       }
     });
 
-    test('sounds come from open units up to 6, words from units up to the child unit or 3', () {
+    test('sounds come from open units up to 7, words from units up to the child unit or 3', () {
       final sounds = const Progress(manualUnit: 8).lesson(ItemKind.sound, today, random);
-      expect(sounds.every((it) => it.unit <= 6), isTrue);
+      expect(sounds.every((it) => it.unit <= 7), isTrue);
+      expect(const Progress(manualUnit: 6).lesson(ItemKind.sound, today, random).every((it) => it.unit <= 6), isTrue);
       final seenAll = spellWords.where((it) => it.unit <= 3).fold(const Progress(), (p, w) => p.right(WordItem(w), 1));
       expect(seenAll.lesson(ItemKind.word, today, random).every((it) => it.unit <= 3), isTrue);
     });
@@ -221,8 +252,41 @@ void main() {
     });
   });
 
+  group('Sounds items', () {
+    test('sh ch th ng are Sounds items of unit 7, after the 26 letters', () {
+      final items = ItemKind.sound.items;
+      expect(items.length, 30);
+      expect(
+        [for (final it in items.skip(26)) (it.id, it.unit)],
+        [('sound:sh', 7), ('sound:ch', 7), ('sound:th', 7), ('sound:ng', 7)],
+      );
+      expect(Item.byId('sound:sh'), sound('sh'));
+      expect(Item.byId('sound:s'), sound('s'));
+    });
+
+    test('ck, ll and gg are not Sounds items: one letter already says their sound', () {
+      final ids = ItemKind.sound.items.map((it) => it.id).toSet();
+      for (final text in ['ck', 'll', 'gg']) {
+        expect(ids, isNot(contains('sound:$text')));
+      }
+    });
+  });
+
+  test('progress saved before two-letter sounds still loads', () {
+    const saved =
+        '{"v":1,"manualUnit":2,"records":{'
+        '"sound:s":{"streak":3,"days":[19998,19999],"lastSeen":19999,"reviewStep":0,"due":20000},'
+        '"sound:k":{"streak":1,"days":[19999],"lastSeen":19999,"reviewStep":0,"due":null},'
+        '"word:duck":{"streak":0,"days":[],"lastSeen":19999,"reviewStep":0,"due":null}}}';
+    final p = Progress.fromJson(jsonDecode(saved) as Map<String, Object?>);
+    expect(p.manualUnit, 2);
+    expect(p.records.keys.toSet(), {sound('s'), sound('k'), word('duck')});
+    expect(p.stageOf(sound('s')), ItemStage.mastered);
+    expect(p.records[sound('k')]!.streak, 1);
+  });
+
   test('progress survives a JSON round trip, and unknown items are dropped', () {
-    final p = const Progress(manualUnit: 3).master(sound('s')).right(word('duck'), today);
+    final p = const Progress(manualUnit: 3).master(sound('s')).right(sound('sh'), today).right(word('duck'), today);
     final json = jsonDecode(jsonEncode(p.toJson())) as Map<String, Object?>;
     expect(json['v'], 1);
     expect(Progress.fromJson(json), p);

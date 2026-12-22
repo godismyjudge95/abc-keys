@@ -1,12 +1,11 @@
 import 'dart:math';
 
-import 'letter.dart';
 import 'phonics.dart';
 
 /// Days since 1970-01-01 in local time. The controller computes it; the rules only compare days.
 typedef Day = int;
 
-/// A thing a child learns: a letter's sound in Sounds mode, or a word in Spell mode.
+/// A thing a child learns: a spelling's sound in Sounds mode, or a word in Spell mode.
 sealed class Item {
   const Item();
 
@@ -23,22 +22,23 @@ sealed class Item {
   static Item? byId(String id) => _byId[id];
 }
 
+/// The sound of one letter, such as "s", or of a two-letter spelling, such as "sh".
 final class SoundItem extends Item {
-  const SoundItem(this.letter);
+  const SoundItem(this.grapheme);
 
-  final Letter letter;
-
-  @override
-  String get id => 'sound:${letter.lower}';
+  final Grapheme grapheme;
 
   @override
-  int get unit => letter.unit;
+  String get id => 'sound:${grapheme.text}';
 
   @override
-  bool operator ==(Object other) => other is SoundItem && other.letter == letter;
+  int get unit => grapheme.unit;
 
   @override
-  int get hashCode => Object.hash(SoundItem, letter);
+  bool operator ==(Object other) => other is SoundItem && other.grapheme == grapheme;
+
+  @override
+  int get hashCode => Object.hash(SoundItem, grapheme);
 
   @override
   String toString() => id;
@@ -71,14 +71,14 @@ enum ItemKind {
 
   /// Every item of this kind, in teaching order.
   List<Item> get items => switch (this) {
-    sound => [for (final letter in lettersInOrder) SoundItem(letter)],
+    sound => [for (final grapheme in soundGraphemes) SoundItem(grapheme)],
     word => [for (final word in spellWords) WordItem(word)],
   };
 
-  /// The highest unit whose items a child at [unit] practises. Sounds stop at unit 6, where the single letters end.
-  /// Spell starts with the first eight words even in units 1 and 2, with the keyboard hint to help.
+  /// The highest unit whose items a child at [unit] practises. Sounds stop at unit 7, where the spellings they ask for
+  /// end. Spell starts with the first eight words even in units 1 and 2, with the keyboard hint to help.
   int reach(int unit) => switch (this) {
-    sound => min(unit, 6),
+    sound => min(unit, soundGraphemes.last.unit),
     word => max(unit, 3),
   };
 }
@@ -154,22 +154,38 @@ final class ItemRecord {
   String toString() => 'ItemRecord(streak: $streak, days: $days, lastSeen: $lastSeen, step: $reviewStep, due: $due)';
 }
 
-/// What opens unit [unit]: [needed] mastered items among those [counted]. The gates are in unit order, and each unit
-/// also needs the one before it open.
-final class _Gate {
-  const _Gate(this.unit, this.counted, this.needed);
+/// [needed] mastered items among those [counted].
+final class _Rule {
+  const _Rule(this.counted, this.needed);
 
-  final int unit;
   final bool Function(Item) counted;
   final int needed;
+
+  bool metBy(Map<Item, ItemRecord> records) =>
+      records.entries.where((it) => counted(it.key) && it.value.mastered).length >= needed;
 }
 
-/// Units 2 to 6 open by the letters of the unit before: all but one of them mastered. Units 7 and 8 open by words.
+/// What opens unit [unit]: any one of [rules]. The gates are in unit order, and each unit also needs the one before it
+/// open.
+final class _Gate {
+  const _Gate(this.unit, this.rules);
+
+  final int unit;
+  final List<_Rule> rules;
+}
+
+/// All but one of the Sounds items of [unit] mastered.
+_Rule _soundsOf(int unit) {
+  bool counted(Item it) => it is SoundItem && it.unit == unit;
+  return _Rule(counted, ItemKind.sound.items.where(counted).length - 1);
+}
+
+/// Units 2 to 7 open by the sounds of the unit before. Unit 7 also opens by three words of units up to 6, and unit 8
+/// opens by three words of unit 7.
 final List<_Gate> _gates = [
-  for (var unit = 2; unit <= 6; unit++)
-    _Gate(unit, (it) => it is SoundItem && it.unit == unit - 1, lettersOfUnit(unit - 1).length - 1),
-  _Gate(7, (it) => it is WordItem && it.unit <= 6, 3),
-  _Gate(8, (it) => it is WordItem && it.unit == 7, 3),
+  for (var unit = 2; unit <= 6; unit++) _Gate(unit, [_soundsOf(unit - 1)]),
+  _Gate(7, [_soundsOf(6), _Rule((it) => it is WordItem && it.unit <= 6, 3)]),
+  _Gate(8, [_Rule((it) => it is WordItem && it.unit == 7, 3)]),
 ];
 
 const lessonLength = 5;
@@ -190,8 +206,7 @@ final class Progress {
   int get autoUnit {
     var unit = firstUnit;
     for (final gate in _gates) {
-      final mastered = records.entries.where((it) => gate.counted(it.key) && it.value.mastered).length;
-      if (mastered < gate.needed) break;
+      if (!gate.rules.any((it) => it.metBy(records))) break;
       unit = gate.unit;
     }
     return unit;
@@ -212,10 +227,10 @@ final class Progress {
 
   /// [lessonLength] items to practise, chosen first by need, then at random:
   ///
-  /// - Sounds: up to [newPerLesson] letters never seen from the child's own unit, in teaching order, so a beginner
-  ///   meets sounds a few at a time; then letters being learned, the longest unseen first; then known letters due for
-  ///   review; then other letters of the open units at random. A letter of a lower unit counts as review even when it
-  ///   was never seen, because a grown-up who raises the level says the child knows it.
+  /// - Sounds: up to [newPerLesson] spellings never seen from the child's own unit, in teaching order, so a beginner
+  ///   meets sounds a few at a time; then spellings being learned, the longest unseen first; then known ones due for
+  ///   review; then other spellings of the open units at random. A spelling of a lower unit counts as review even when
+  ///   it was never seen, because a grown-up who raises the level says the child knows it.
   /// - Words: words missed or helped last time, the longest unseen first; then known words due for review; then other
   ///   open words at random. A word is practice for sounds, so new words have no limit.
   ///

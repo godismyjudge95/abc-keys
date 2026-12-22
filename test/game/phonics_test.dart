@@ -6,9 +6,12 @@ void main() {
   test('every letter is in exactly one unit, in the Letters and Sounds order', () {
     expect(lettersInOrder.map((it) => it.lower).join(), 'satpinmdgockeurhbfljvwxyzq');
     expect(lettersInOrder.toSet(), Letter.values.toSet());
-    expect([for (var unit = 1; unit <= lastUnit; unit++) lettersOfUnit(unit).length], [4, 4, 4, 3, 4, 7, 0, 0]);
+    expect(
+      [for (var unit = 1; unit <= lastUnit; unit++) lettersInOrder.where((it) => it.unit == unit).length],
+      [4, 4, 4, 3, 4, 7, 0, 0],
+    );
     for (final letter in Letter.values) {
-      expect(lettersOfUnit(letter.unit), contains(letter));
+      expect(unitSpellings[letter.unit - 1], contains(letter.lower));
     }
   });
 
@@ -30,6 +33,16 @@ void main() {
         expect(text[0], letter.lower, reason: text);
       }
     }
+  });
+
+  test('sh ch th ng have key words with their sound; a single letter keeps its own', () {
+    expect(
+      [
+        for (final text in ['sh', 'ch', 'th', 'ng', 's']) Grapheme.of(text).keyWord.text,
+      ],
+      ['ship', 'chick', 'bath', 'ring', 'sun'],
+    );
+    expect(Grapheme.of('sh').phoneme, Phoneme.sh);
   });
 
   test('two-letter boxes are one sound each', () {

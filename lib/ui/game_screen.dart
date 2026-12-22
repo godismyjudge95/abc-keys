@@ -282,7 +282,8 @@ class _House extends CustomPainter {
 final _popSpring = SpringDescription.withDampingRatio(mass: 1, stiffness: 400, ratio: 0.42);
 final _appearSpring = SpringDescription.withDampingRatio(mass: 1, stiffness: 400, ratio: 0.45);
 
-/// The last pressed letter, or what the child is looking for: a "?", or the faint letter once the hint shows it.
+/// The last answer typed, the first key of a two-letter sound, or what the child is looking for: a "?", or the faint
+/// letter once the hint shows it.
 /// When the card has a picture, the letter sits next to it.
 class _LetterCard extends StatefulWidget {
   const _LetterCard({super.key, required this.state, required this.pulse});
@@ -337,7 +338,7 @@ class _LetterCardState extends State<_LetterCard> with TickerProviderStateMixin 
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: state.shown?.color ?? Palette.white,
+          color: state.shown?.letters.first.color ?? Palette.white,
           borderRadius: BorderRadius.circular(36),
           boxShadow: [shadow(10)],
         ),
@@ -375,14 +376,22 @@ class _CardLetter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final letter = state.shown;
+    final shown = state.shown;
     final round = state.round;
     final hint = round.hint?.revealed;
     // Sounds shows letters as books do, in lowercase.
     final lower = round is SoundsRound;
-    if (letter != null) return _BigLetter(letter: letter, color: Palette.white, size: size, lowerOnly: lower);
+    if (shown != null) {
+      return lower || shown.letters.length > 1
+          ? Label(shown.text, size: size, color: Palette.white)
+          : _BigLetter(letter: shown.letters.single, color: Palette.white, size: size);
+    }
+    // The first key of "sh" waits on the card for the second.
+    if (round case SoundsRound(:final target?, :final typed) when typed > 0) {
+      return Label(target.text.substring(0, typed), size: size, color: target.letters.first.color);
+    }
     if (round case SoundsRound(isNew: true, :final target?)) {
-      return _BigLetter(letter: target, color: target.color, size: size, lowerOnly: true);
+      return Label(target.text, size: size, color: target.letters.first.color);
     }
     if (hint != null) {
       return _BigLetter(letter: hint, color: hint.color.withValues(alpha: 0.3), size: size, lowerOnly: lower);

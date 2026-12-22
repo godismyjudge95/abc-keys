@@ -175,7 +175,7 @@ void main() {
       expect(game.learner, panda);
       final target = (game.state.round as SoundsRound).target!;
       await t.pump(const Duration(seconds: 10));
-      game.onEvent(LetterPressed(target));
+      game.onEvent(LetterPressed(target.letters.single));
       await t.pump();
       expect(store.progress[panda.id]?.records[SoundItem(target)], isNotNull);
       expect(game.progressOf(panda), store.progress[panda.id]);

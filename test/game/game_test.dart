@@ -4,6 +4,7 @@ import 'package:abc_keys/game/clip.dart';
 import 'package:abc_keys/game/game.dart';
 import 'package:abc_keys/game/letter.dart';
 import 'package:abc_keys/game/mode.dart';
+import 'package:abc_keys/game/phonics.dart';
 import 'package:abc_keys/game/progress.dart';
 import 'package:flutter_test/flutter_test.dart' hide Retry;
 
@@ -80,7 +81,7 @@ void main() {
 
     expect(t.state.phase, isA<Playing>());
     expect(t.state.round, const ExploreRound(1));
-    expect(t.state.shown, letter('M'));
+    expect(t.state.shown, letter('M').grapheme);
     expect(t.played(), [LetterName(letter('M'))]);
   });
 
@@ -136,7 +137,7 @@ void main() {
   test('explore says and shows the pressed letter', () {
     final t = start(Mode.explore).press('K');
 
-    expect(t.state.shown, letter('K'));
+    expect(t.state.shown, letter('K').grapheme);
     expect(t.played(), [LetterName(letter('K'))]);
     expect(t.state.phase, isA<Playing>());
   });
@@ -174,7 +175,7 @@ void main() {
     final t = state.press(target.char);
 
     expect(t.state.findIt.stars, 1);
-    expect(t.state.shown, target);
+    expect(t.state.shown, target.grapheme);
     expect(t.state.findIt.target, isNot(target));
     final played = t.played();
     expect(played.length, 3);
@@ -329,7 +330,7 @@ void main() {
     expect(t.state.findIt.stars, 1);
     expect(t.state.findIt.target, target);
     expect(t.state.findIt.misses, 1);
-    expect(t.state.shown, letter(wrong));
+    expect(t.state.shown, letter(wrong).grapheme);
     expectWrongPressPlays(t, wrong);
     expect(t.effects, contains(const React(Reaction.wrong)));
     expect(t.state.on(const Settled()).played(), [FindLetter(target)]);
@@ -360,11 +361,11 @@ void main() {
     expect(start(Mode.abcOrder).pictured, isNull);
 
     final found = start(Mode.abcOrder).press('A').state;
-    expect(found.shown, letter('A'));
+    expect(found.shown, letter('A').grapheme);
     expect(found.pictured, const Word('apple'));
 
     final settled = found.on(const ClipStarted(Tone.chime)).state.on(const Settled()).state;
-    expect(settled.shown, letter('A'));
+    expect(settled.shown, letter('A').grapheme);
     expect(settled.pictured, const Word('apple'));
 
     final prompted = settled.on(ClipStarted(FindLetter(letter('B')))).state;
@@ -472,7 +473,7 @@ void main() {
     final state = start(Mode.findIt);
     final target = state.findIt.target;
 
-    expect(state.press(target.char).state.shown, target);
+    expect(state.press(target.char).state.shown, target.grapheme);
   });
 
   test('a wrong press shows the pressed letter until the prompt plays again', () {
@@ -480,13 +481,13 @@ void main() {
     final wrong = state.otherThanTarget();
 
     final pressed = state.press(wrong).state;
-    expect(pressed.shown, letter(wrong));
+    expect(pressed.shown, letter(wrong).grapheme);
 
     final afterName = pressed.on(ClipStarted(LetterName(letter(wrong)))).state;
-    expect(afterName.shown, letter(wrong));
+    expect(afterName.shown, letter(wrong).grapheme);
 
     final settled = afterName.on(const ClipStarted(Retry.oops)).state.on(const Settled()).state;
-    expect(settled.shown, letter(wrong));
+    expect(settled.shown, letter(wrong).grapheme);
 
     final prompted = settled.on(ClipStarted(FindLetter(state.findIt.target))).state;
     expect(prompted.shown, isNull);
@@ -610,7 +611,7 @@ void main() {
 
     final t = state.press(target.char);
 
-    expect(t.state.shown, target);
+    expect(t.state.shown, target.grapheme);
     expect(t.state.pictured, target.word);
     expect(t.state.findIt.stars, 1);
     final next = t.state.findIt.target;
@@ -637,7 +638,7 @@ void main() {
 
     final t = state.press(wrong);
 
-    expect(t.state.shown, letter(wrong));
+    expect(t.state.shown, letter(wrong).grapheme);
     expect(t.state.pictured, target.word);
     expectWrongPressPlays(t, wrong);
     expect(t.effects, contains(const React(Reaction.wrong)));
@@ -716,7 +717,7 @@ void main() {
 
     expect(t.state.findIt.stars, 1);
     expect(t.state.findIt.misses, 0);
-    expect(t.state.shown, target);
+    expect(t.state.shown, target.grapheme);
     expect(t.effects, [const Settle()]);
   });
 
@@ -752,7 +753,7 @@ void main() {
     expect(mashed.findIt.misses, 1);
     expect(mashed.findIt.stars, 0);
     expect(mashed.findIt.target, target);
-    expect(mashed.shown, letter(wrong));
+    expect(mashed.shown, letter(wrong).grapheme);
     expect(mashed.on(const Settled()).played(), [FindLetter(target)]);
   });
 

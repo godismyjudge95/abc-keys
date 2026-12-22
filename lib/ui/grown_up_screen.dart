@@ -146,14 +146,19 @@ class _ChildRowState extends State<_ChildRow> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (final letter in lettersInOrder)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 2),
-                        child: _LetterChip(letter.lower, progress.stageOf(SoundItem(letter))),
-                      ),
-                  ],
+                // 30 chips are wider than the row, so they shrink to fit it.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    children: [
+                      for (final grapheme in soundGraphemes)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 2),
+                          child: _LetterChip(grapheme.text, progress.stageOf(SoundItem(grapheme))),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
