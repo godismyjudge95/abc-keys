@@ -750,7 +750,11 @@ class _SpellCardState extends State<_SpellCard> with TickerProviderStateMixin {
             final side = min(card.maxWidth * 0.42, card.maxHeight);
             final room = card.maxWidth - side - 16;
             final letters = word.letters.length;
-            final unit = min(64.0, (room - 8.0 * (word.boxes.length - 1)) / (letters + 0.4 * word.boxes.length));
+            // The column is 4.4 units high: the spacer, the boxes, a gap and the word.
+            final unit = min(
+              min(64.0, card.maxHeight / 4.4),
+              (room - 8.0 * (word.boxes.length - 1)) / (letters + 0.4 * word.boxes.length),
+            );
             return Row(
               children: [
                 SizedBox.square(dimension: side, child: Picture(word.word)),
@@ -759,6 +763,8 @@ class _SpellCardState extends State<_SpellCard> with TickerProviderStateMixin {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      // As high as the word's place below, so the boxes line up with the picture's middle.
+                      SizedBox(height: unit * 1.5),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [

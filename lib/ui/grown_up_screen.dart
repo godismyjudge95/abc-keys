@@ -9,6 +9,7 @@ import 'theme.dart';
 
 const _known = Color(0xFF3FB950);
 const _faint = Color(0x403B2E5A);
+const _danger = Color(0xFFFF5A5F);
 
 /// For the grown-up: each child's level and progress, and adding or removing a child. Letter keys do not reach the
 /// game while it shows; the app sees to that.
@@ -168,7 +169,7 @@ class _ChildRowState extends State<_ChildRow> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          _Button('Yes', color: const Color(0xFFFF5A5F), onTap: () => game.removeProfile(profile)),
+                          _Button('Yes', color: _danger, onTap: () => game.removeProfile(profile)),
                           const SizedBox(width: 6),
                           _Button('No', color: Palette.ink, onTap: () => setState(() => _confirming = false)),
                         ],
@@ -176,7 +177,7 @@ class _ChildRowState extends State<_ChildRow> {
                     ],
                   )
                 : Center(
-                    child: _Button('Remove', color: _faint, onTap: () => setState(() => _confirming = true)),
+                    child: _Button('Remove', color: _danger, onTap: () => setState(() => _confirming = true)),
                   ),
           ),
         ],
