@@ -96,18 +96,19 @@ void main() {
   });
 
   group('Sounds', () {
-    test('a new child meets s first: the card shows it and Owlivia says what it says', () {
+    test('a new child meets s or a first: the card shows it and Owlivia says what it says', () {
       final t = welcome(Hello.pickAGame).copyWith(learner: child()).on(const ModeChosen(Mode.sounds));
       final round = t.state.sounds;
-      expect(round.target, letter('s'));
+      final first = round.target!;
+      expect([letter('s'), letter('a')], contains(first));
       expect(round.isNew, isTrue);
       expect(t.played(), [
         const ModeIntro(Mode.sounds),
         Line.newLetter,
-        LetterSays(letter('s')),
-        Phoneme.s,
+        LetterSays(first),
+        first.phoneme,
         round.ask,
-        Phoneme.s,
+        first.phoneme,
       ]);
     });
 
@@ -170,8 +171,9 @@ void main() {
   group('Spell', () {
     test('asks for the first word, and each filled box says its sound', () {
       final start = welcome(Hello.pickAGame).copyWith(learner: child()).on(const ModeChosen(Mode.spell));
-      expect(start.state.spell.word, word('map'));
-      expect(start.played(), [const ModeIntro(Mode.spell), const AskSpell(Word('map'))]);
+      final first = start.state.spell.word;
+      expect([word('map'), word('man')], contains(first));
+      expect(start.played(), [const ModeIntro(Mode.spell), AskSpell(first.word)]);
       final m = start.state.press('m');
       expect(m.state.phase, isA<Playing>());
       expect(m.played(), [Phoneme.m]);

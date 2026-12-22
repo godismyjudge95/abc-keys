@@ -210,10 +210,13 @@ final class Progress {
     return Progress(records: {...records, item: record}, manualUnit: manualUnit);
   }
 
-  /// [lessonLength] items to practise. First one item never seen, then items being learned (the longest unseen
-  /// first), then mastered items due for review, then other items of the open units. Seen items fill before new ones,
-  /// and a lesson has at most [newPerLesson] items never seen, so a new child meets sounds a few at a time. With fewer
-  /// items than places, the lesson's items repeat, never one right after itself: s, a, s, a, s.
+  /// [lessonLength] items to practise. They are chosen in this order: one item never seen, then items being learned
+  /// (the longest unseen first), then mastered items due for review, then other items of the open units. Seen items
+  /// are chosen before new ones, and a lesson has at most [newPerLesson] items never seen, so a new child meets sounds a
+  /// few at a time. With fewer items than places, the chosen items repeat about evenly.
+  ///
+  /// The lesson is then shuffled, so a child cannot answer from the order. With three or more different items no item
+  /// comes twice in a row; with two, a strict no-repeat rule would make them alternate, which a child can learn.
   List<Item> lesson(ItemKind kind, Day today, Random random) {
     final reach = kind.reach(unit);
     final open = [
@@ -245,13 +248,14 @@ final class Progress {
       ..addAll(rest.where((it) => records[it] != null).toList()..shuffle(random))
       ..addAll(rest.where((it) => records[it] == null));
     var unseen = 0;
-    final lesson = picked.where((it) => records[it] != null || unseen++ < newPerLesson).take(lessonLength).toList();
-    final items = lesson.toSet();
-    while (lesson.isNotEmpty && lesson.length < lessonLength) {
-      final others = items.where((it) => it != lesson.last).toList();
-      if (others.isEmpty) break;
-      lesson.add(others[random.nextInt(others.length)]);
-    }
+    final chosen = picked.where((it) => records[it] != null || unseen++ < newPerLesson).take(lessonLength).toList();
+    if (chosen.isEmpty) return chosen;
+    final lesson = [for (var i = 0; i < lessonLength; i++) chosen[i % chosen.length]];
+    if (chosen.length < 3) return lesson..shuffle(random);
+    // With three or more items in five places some order has no item twice in a row, and a few tries find one.
+    do {
+      lesson.shuffle(random);
+    } while (Iterable.generate(lesson.length - 1).any((i) => lesson[i] == lesson[i + 1]));
     return lesson;
   }
 

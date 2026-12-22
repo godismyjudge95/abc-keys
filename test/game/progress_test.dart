@@ -126,25 +126,46 @@ void main() {
   });
 
   group('lesson', () {
-    test('a new child meets two sounds, s first, never one twice in a row', () {
+    test('a new child meets s and a, about evenly', () {
       final lesson = const Progress().lesson(ItemKind.sound, today, random);
-      expect(lesson, [sound('s'), sound('a'), sound('s'), sound('a'), sound('s')]);
+      expect(lesson.length, lessonLength);
+      expect(lesson.toSet(), {sound('s'), sound('a')});
+      expect(lesson.where((it) => it == sound('s')).length, inInclusiveRange(2, 3));
     });
 
-    test('a lesson has at most two new items, however many letters were seen', () {
+    test('the order changes from lesson to lesson, so a child cannot answer from it', () {
+      final orders = {
+        for (var seed = 0; seed < 30; seed++) const Progress().lesson(ItemKind.sound, today, Random(seed)).join(','),
+      };
+      expect(orders.length, greaterThan(3));
+      expect(
+        orders,
+        contains(
+          predicate<String>(
+            (it) =>
+                !{'sound:s,sound:a,sound:s,sound:a,sound:s', 'sound:a,sound:s,sound:a,sound:s,sound:a'}.contains(it),
+          ),
+        ),
+      );
+    });
+
+    test('a lesson has at most two new items, and with three or more items none twice in a row', () {
       var p = const Progress(manualUnit: 2);
       for (final c in ['s', 'a', 't', 'p', null]) {
-        final lesson = p.lesson(ItemKind.sound, today, random);
-        expect(lesson.length, lessonLength);
-        expect(lesson.where((it) => p.records[it] == null).toSet().length, lessThanOrEqualTo(2), reason: '$lesson');
-        for (var i = 1; i < lesson.length; i++) {
-          expect(lesson[i], isNot(lesson[i - 1]), reason: 'no item twice in a row in $lesson');
+        for (var seed = 0; seed < 20; seed++) {
+          final lesson = p.lesson(ItemKind.sound, today, Random(seed));
+          expect(lesson.length, lessonLength);
+          expect(lesson.where((it) => p.records[it] == null).toSet().length, lessThanOrEqualTo(2), reason: '$lesson');
+          if (lesson.toSet().length < 3) continue;
+          for (var i = 1; i < lesson.length; i++) {
+            expect(lesson[i], isNot(lesson[i - 1]), reason: 'no item twice in a row in $lesson');
+          }
         }
         if (c != null) p = p.right(sound(c), today);
       }
     });
 
-    test('one new item, then learning items least recently seen first, then due reviews', () {
+    test('one new item, then learning items least recently seen first, then due reviews are chosen', () {
       final p = const Progress(manualUnit: 2)
           .right(sound('t'), today - 1)
           .right(sound('s'), today - 3)
@@ -153,21 +174,20 @@ void main() {
           .master(sound('i'), today - 2)
           .master(sound('n'), today + 4);
       final lesson = p.lesson(ItemKind.sound, today, random);
-      expect(lesson, [sound('m'), sound('s'), sound('a'), sound('t'), sound('i')]);
+      expect(lesson.toSet(), {sound('m'), sound('s'), sound('a'), sound('t'), sound('i')});
     });
 
-    test('fills with seen items before new ones', () {
+    test('chooses seen items before new ones', () {
       final p = const Progress(manualUnit: 2).master(sound('s')).master(sound('a')).master(sound('t'));
       final lesson = p.lesson(ItemKind.sound, today, random);
-      expect(lesson.first, sound('p'));
-      expect(lesson.skip(1).take(3).toSet(), {sound('s'), sound('a'), sound('t')});
+      expect(lesson.toSet().containsAll({sound('p'), sound('s'), sound('a'), sound('t')}), isTrue);
     });
 
     test('sounds come from open units up to 6, words from units up to the child unit or 3', () {
       final sounds = const Progress(manualUnit: 8).lesson(ItemKind.sound, today, random);
-      expect(sounds.first, sound('s'));
+      expect(sounds.toSet(), {sound('s'), sound('a')});
       final words = const Progress().lesson(ItemKind.word, today, random);
-      expect(words.first, word('map'));
+      expect(words.toSet(), {word('map'), word('man')});
       expect(words.every((it) => it.unit <= 3), isTrue);
       final seenAll = spellWords.where((it) => it.unit <= 3).fold(const Progress(), (p, w) => p.right(WordItem(w), 1));
       expect(seenAll.lesson(ItemKind.word, today, random).every((it) => it.unit <= 3), isTrue);
