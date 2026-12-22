@@ -102,7 +102,7 @@ void main() {
     }
   });
 
-  test('home from any phase of a round goes to the start screen with a greeting, keeps the child, and late waits do '
+  test('the menu button from any phase of a round goes to the start screen with a greeting, keeps the child, and late waits do '
       'nothing there', () {
     const child = Learner('child', Progress(), 1);
     final finding = start(Mode.findIt).copyWith(learner: child);
@@ -110,7 +110,7 @@ void main() {
     final party = askingToPlayAgain(Mode.findIt).copyWith(phase: const Celebrating());
     final choosing = start(Mode.sounds);
     for (final state in [finding, settling, party, askingToPlayAgain(Mode.picture), choosing]) {
-      final t = state.on(const GoHome());
+      final t = state.on(const BackToMenu());
       final hello = (t.state.phase as Welcome).hello;
 
       expect(t.state.round, const ExploreRound());

@@ -527,10 +527,10 @@ final class LearnerRemoved extends GameEvent {
   const LearnerRemoved();
 }
 
-/// A grown-up held the home button on the game screen: back to the start screen with a new greeting. The round ends,
-/// and its waits come to nothing there. The child who plays stays. No key sends it.
-final class GoHome extends GameEvent {
-  const GoHome();
+/// The menu button on the game screen: back to the start screen, which is the menu, with a new greeting. The round
+/// ends, and its waits come to nothing there. The child who plays stays. No key sends it.
+final class BackToMenu extends GameEvent {
+  const BackToMenu();
 }
 
 /// [start] greets a new round after play again.
@@ -630,7 +630,7 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
   },
   ChangeLearner() => _chooseLearner(state, state.round.mode),
   LearnerRemoved() => Transition(state.copyWith(learner: null)),
-  GoHome() => _home(state, random),
+  BackToMenu() => _menu(state, random),
   CelebrationFinished() => switch (state) {
     GameState(phase: Phase phase) when phase is! Celebrating => Transition(state),
     GameState(round: ExploreRound()) => Transition(state.copyWith(phase: const Playing())),
@@ -682,7 +682,7 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
 };
 
 /// The start screen with a new greeting, keeping the child and the phrases said.
-Transition _home(GameState state, Random random) {
+Transition _menu(GameState state, Random random) {
   final hello = nextHello(null, random);
   return Transition(welcome(hello).copyWith(phrases: state.phrases, learner: state.learner), [
     _play([hello]),
