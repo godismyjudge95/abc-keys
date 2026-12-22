@@ -173,6 +173,85 @@ void main() {
     });
   });
 
+  group('Sounds with two-letter spellings', () {
+    test('a new one is shown and introduced as a new letter: "S... H says shh"', () {
+      final round = SoundsRound([sound('sh'), sound('a')], isNew: true, ask: AskSound.which);
+      expect(playing(round).on(const Repeat()).played(), [
+        Line.newLetter,
+        LetterName(letter('s')),
+        LetterSays(letter('h')),
+        Phoneme.sh,
+        AskSound.which,
+        Phoneme.sh,
+      ]);
+    });
+
+    test('the first key shows on the card, plays nothing and waits; the hint moves to the next key', () {
+      final t = soundsOf(['sh', 'a']).press('s');
+      expect(t.state.phase, isA<Playing>());
+      expect(t.played(), isEmpty);
+      expect(t.effects, [const React(Reaction.pressed), const WatchIdle()]);
+      expect((t.state.sounds.typed, t.state.sounds.next, t.state.shown), (1, letter('h'), null));
+      expect(t.state.sounds.index, 0);
+      final waited = t.state.on(const Idle()).state;
+      expect(waited.round.hint, Hint(letter('h'), HintLevel.area));
+    });
+
+    test('S then H is right: "S, H says shh. Ship!", with the ship and progress for sh', () {
+      final t = soundsOf(['sh', 'a']).type('s').press('h');
+      expect(t.state.phase, isA<Settling>());
+      expect(t.state.shown, sound('sh'));
+      expect(t.state.pictured, const Word('ship'));
+      final played = t.played();
+      expect(played.sublist(0, 5), [
+        LetterName(letter('s')),
+        LetterSays(letter('h')),
+        Phoneme.sh,
+        const SayWord(Word('ship')),
+        Tone.chime,
+      ]);
+      expect(played.last, isA<Praise>());
+      expect(t.state.sounds.index, 1);
+      expect(t.saved()!.records[SoundItem(sound('sh'))]!.streak, 1);
+    });
+
+    test('each has its own key word picture', () {
+      for (final (text, word) in [('sh', 'ship'), ('ch', 'chick'), ('th', 'bath'), ('ng', 'ring')]) {
+        expect(soundsOf([text, 'a']).type(text).pictured, Word(word), reason: text);
+      }
+    });
+
+    test('S then T is a miss: it says T, boops, and the child starts the pair again', () {
+      final t = soundsOf(['sh', 'a', 'm', 'p']).type('s').press('t');
+      expect(t.played().sublist(0, 3), [LetterSays(letter('t')), Phoneme.t, Tone.boop]);
+      expect(t.played().last, isA<Retry>());
+      expect(t.effects, contains(const React(Reaction.wrong)));
+      expect(t.state.phase, isA<Settling>());
+      expect((t.state.sounds.typed, t.state.sounds.misses, t.state.shown), (0, 1, sound('t')));
+      expect(t.state.round.hint, Hint(letter('s'), HintLevel.area));
+    });
+
+    test('H alone is a miss, though H is in sh', () {
+      final t = soundsOf(['sh', 'a']).press('h');
+      expect(t.played().sublist(0, 3), [LetterSays(letter('h')), Phoneme.h, Tone.boop]);
+      expect((t.state.sounds.typed, t.state.sounds.misses), (0, 1));
+    });
+
+    test('after a miss, the heard first key counts while settling, and the pair then comes back later', () {
+      final missed = soundsOf(['sh', 'a', 'm', 'p']).press('t').state;
+      expect(missed.phase, isA<Settling>());
+      final s = missed.press('s');
+      expect(s.state.phase, isA<Playing>(), reason: 'the first key of a sound already heard');
+      expect(s.state.sounds.typed, 1);
+      expect(s.state.shown, isNull, reason: 'the card shows the first key, not the miss');
+      final h = s.state.press('h');
+      expect(h.state.sounds.queue.map((it) => it.text), ['sh', 'a', 'm', 'sh', 'p']);
+      expect(h.saved()!.records[SoundItem(sound('sh'))]!.streak, 0);
+      final fresh = soundsOf(['a', 'sh']).press('a').state;
+      expect(fresh.press('s').effects, [const Settle()], reason: 'the next sound is not asked yet');
+    });
+  });
+
   group('Spell', () {
     test('asks for the first word, and each filled box says its sound', () {
       final start = welcome(Hello.pickAGame).copyWith(learner: child()).on(const ModeChosen(Mode.spell));

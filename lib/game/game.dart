@@ -154,13 +154,15 @@ final class AbcOrderRound extends Round {
   String toString() => 'AbcOrderRound(done: $done, misses: $misses, waits: $waits)';
 }
 
-/// Owlivia says a sound and the child presses a letter that makes it. [queue] is the lesson; a missed letter comes back
-/// later in it. [isNew] marks a letter the child has never met: the card shows it, and it does not count as first try.
-/// [ask] is the question for the current letter. [misses] and [waits] count on the current letter only.
+/// Owlivia says a sound and the child types the spelling that makes it: one letter, or two keys in order for "sh".
+/// [queue] is the lesson; a missed spelling comes back later in it. [isNew] marks a spelling the child has never met:
+/// the card shows it, and it does not count as first try. [ask] is the question for the current spelling. [typed]
+/// counts the right keys of it typed so far. [misses] and [waits] count on the current spelling only.
 final class SoundsRound extends Round {
   const SoundsRound(
     this.queue, {
     this.index = 0,
+    this.typed = 0,
     this.misses = 0,
     this.waits = 0,
     this.isNew = false,
@@ -169,26 +171,39 @@ final class SoundsRound extends Round {
 
   final List<Grapheme> queue;
   final int index;
+  final int typed;
   final int misses;
   final int waits;
   final bool isNew;
   final AskSound ask;
 
-  /// Null once every letter is found, while the party plays.
+  /// Null once every spelling is found, while the party plays.
   Grapheme? get target => index < queue.length ? queue[index] : null;
+
+  /// The key to press next, or null while the party plays.
+  Letter? get next => target?.letters[typed];
+
+  /// Whether [letter] is a right next key. A one-letter sound takes any letter that says it, so C and K both say /k/;
+  /// a two-letter one takes only its own letters, in order.
+  bool takes(Letter letter) => switch (target) {
+    null => false,
+    final target when target.letters.length == 1 => letter.phoneme == target.phoneme,
+    _ => letter == next,
+  };
 
   @override
   Mode get mode => Mode.sounds;
 
   @override
   Hint? get hint {
-    final target = this.target;
-    return target == null ? null : Hint.after(misses + waits, target.letters.first);
+    final next = this.next;
+    return next == null ? null : Hint.after(misses + waits, next);
   }
 
-  SoundsRound copyWith({int? misses, int? waits}) => SoundsRound(
+  SoundsRound copyWith({int? typed, int? misses, int? waits}) => SoundsRound(
     queue,
     index: index,
+    typed: typed ?? this.typed,
     misses: misses ?? this.misses,
     waits: waits ?? this.waits,
     isNew: isNew,
@@ -200,17 +215,19 @@ final class SoundsRound extends Round {
       other is SoundsRound &&
       _sameList(other.queue, queue) &&
       other.index == index &&
+      other.typed == typed &&
       other.misses == misses &&
       other.waits == waits &&
       other.isNew == isNew &&
       other.ask == ask;
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(queue), index, misses, waits, isNew, ask);
+  int get hashCode => Object.hash(Object.hashAll(queue), index, typed, misses, waits, isNew, ask);
 
   @override
   String toString() =>
-      'SoundsRound(${queue.map((it) => it.text).join(' ')}, index: $index, misses: $misses, waits: $waits, new: $isNew)';
+      'SoundsRound(${queue.map((it) => it.text).join(' ')}, index: $index, typed: $typed, misses: $misses, '
+      'waits: $waits, new: $isNew)';
 }
 
 /// The child types a whole word, one box per sound. [typed] counts the letters typed so far; once it reaches the end
@@ -343,7 +360,7 @@ final class Playing extends Phase {
 
 /// After an answer that does not start a party. Young children often press the same key again, so a press counts for
 /// nothing until [Settled] goes back to [Playing] and says the next prompt. The one exception is the right answer to a
-/// question the child already heard: the next letter in A to Z, or the target after a miss.
+/// question the child already heard: the next letter in A to Z, or the target, or its first key, after a miss.
 final class Settling extends Phase {
   const Settling();
 }
@@ -769,8 +786,7 @@ bool _takesWhileSettling(Round round, Letter letter) => switch (round) {
   ExploreRound() => false,
   FindItRound(:final target, :final misses) => misses > 0 && letter == target,
   AbcOrderRound(:final next) => letter == next,
-  SoundsRound(:final target?, :final misses) => misses > 0 && letter.phoneme == target.phoneme,
-  SoundsRound() => false,
+  SoundsRound(:final misses) => misses > 0 && round.takes(letter),
   SpellRound(:final next, :final typed, :final misses) => (typed > 0 || misses > 0) && letter == next,
 };
 
@@ -825,16 +841,26 @@ Transition _press(GameState state, Letter letter, Random random) {
     case final SoundsRound round:
       final target = round.target;
       if (target == null) throw StateError('a finished Sounds round only exists after its party starts');
-      if (letter.phoneme != target.phoneme) {
+      // A wrong key, first or second, starts the spelling again.
+      if (!round.takes(letter)) {
         return _answered(
           state.copyWith(
-            round: round.copyWith(misses: round.misses + 1),
+            round: round.copyWith(typed: 0, misses: round.misses + 1),
             shown: letter.grapheme,
           ),
           [..._says(letter.grapheme), Tone.boop, _pick(Retry.values, random)],
           Reaction.wrong,
         );
       }
+      // The first key of two shows on the card and waits for the second, as in a two-letter Spell box.
+      if (round.typed + 1 < target.letters.length) {
+        return Transition(state.copyWith(round: round.copyWith(typed: round.typed + 1), shown: null), const [
+          React(Reaction.pressed),
+          WatchIdle(),
+        ]);
+      }
+      // What the child typed: C answers /k/ as C, and "sh" as "sh".
+      final answer = target.letters.length == 1 ? letter.grapheme : target;
       final learner = state.learner!;
       final progress = learner.progress.answered(
         SoundItem(target),
@@ -847,13 +873,13 @@ Transition _press(GameState state, Letter letter, Random random) {
       final answered = state.copyWith(
         round: next,
         learner: learner.withProgress(progress),
-        shown: letter.grapheme,
-        pictured: letter.keyWord,
+        shown: answer,
+        pictured: answer.keyWord,
       );
-      final answer = [..._says(letter.grapheme), SayWord(letter.keyWord)];
+      final clips = [..._says(answer), SayWord(answer.keyWord)];
       final save = SaveProgress(learner.profileId, progress);
-      if (next.target == null) return _party(answered, answer, Reaction.correct, random).and(save);
-      return _praised(answered, answer, random).and(save);
+      if (next.target == null) return _party(answered, clips, Reaction.correct, random).and(save);
+      return _praised(answered, clips, random).and(save);
 
     case final SpellRound round:
       final (next, box) = (round.next, round.box);
