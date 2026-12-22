@@ -7,8 +7,8 @@ import 'version.dart';
 abstract interface class UpdatePlatform {
   Future<String> installedVersion();
 
-  /// GitHub's JSON for the latest release.
-  Future<String> latestReleaseJson();
+  /// The Location header of GitHub's redirect from [latestReleaseUrl], or null if it sent none.
+  Future<String?> latestReleaseLocation();
 
   /// Downloads [url] to the one file that [install] installs, telling how much has come, from 0 to 1.
   Future<void> download(Uri url, void Function(double share) onProgress);
@@ -55,7 +55,7 @@ final class Updater extends ChangeNotifier {
     _lastCheck = now;
     try {
       final installed = await _platform.installedVersion();
-      final release = parseLatestRelease(await _platform.latestReleaseJson());
+      final release = releaseFromLocation(await _platform.latestReleaseLocation());
       final newer = release != null && isNewer(release.version, than: installed) ? release : null;
       if (newer != _available) {
         _available = newer;

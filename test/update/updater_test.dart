@@ -1,13 +1,11 @@
 import 'package:abc_keys/update/updater.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _json =
-    '{"tag_name": "v2.3.0", "draft": false, "prerelease": false, '
-    '"assets": [{"name": "abc-keys.apk", "browser_download_url": "https://example.com/abc-keys.apk"}]}';
+const _location = 'https://github.com/godismyjudge95/abc-keys/releases/tag/v2.3.0';
 
 final class _Platform implements UpdatePlatform {
   var installed = '2.2.0';
-  Object? latest = _json;
+  Object? latest = _location;
   var allowed = true;
   final calls = <String>[];
 
@@ -15,7 +13,7 @@ final class _Platform implements UpdatePlatform {
   Future<String> installedVersion() async => installed;
 
   @override
-  Future<String> latestReleaseJson() async {
+  Future<String?> latestReleaseLocation() async {
     calls.add('latest');
     final it = latest;
     if (it is String) return it;
@@ -82,7 +80,11 @@ void main() {
   test('install downloads the APK, then opens the installer', () async {
     await updater.check();
     await updater.install();
-    expect(platform.calls, ['latest', 'download https://example.com/abc-keys.apk', 'install']);
+    expect(platform.calls, [
+      'latest',
+      'download https://github.com/godismyjudge95/abc-keys/releases/download/v2.3.0/abc-keys.apk',
+      'install',
+    ]);
     expect(updater.step, UpdateStep.idle);
   });
 

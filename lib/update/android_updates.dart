@@ -1,25 +1,26 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'release.dart';
 import 'updater.dart';
 
 /// The phone side of updates: MainActivity's channel for the version and the installer, and dart:io for the network.
 final class AndroidUpdates implements UpdatePlatform {
   static const _channel = MethodChannel('app.abckeys/update');
-  static final _latest = Uri.parse('https://api.github.com/repos/godismyjudge95/abc-keys/releases/latest');
 
   @override
   Future<String> installedVersion() async => (await _channel.invokeMethod<String>('version'))!;
 
+  /// Reads the redirect itself, not the page it leads to: github.com has no API rate limit for it.
   @override
-  Future<String> latestReleaseJson() => _withClient((client) async {
-    final request = await client.getUrl(_latest);
-    request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
+  Future<String?> latestReleaseLocation() => _withClient((client) async {
+    final request = await client.getUrl(latestReleaseUrl);
+    request.followRedirects = false;
     final response = await request.close();
-    if (response.statusCode != HttpStatus.ok) throw HttpException('GitHub said ${response.statusCode}', uri: _latest);
-    return response.transform(utf8.decoder).join();
+    await response.drain<void>();
+    if (!response.isRedirect) throw HttpException('GitHub said ${response.statusCode}', uri: latestReleaseUrl);
+    return response.headers.value(HttpHeaders.locationHeader);
   }).timeout(const Duration(seconds: 15));
 
   @override

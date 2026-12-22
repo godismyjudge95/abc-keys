@@ -1,62 +1,41 @@
-import 'dart:convert';
-
 import 'package:abc_keys/update/release.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _apkUrl = 'https://github.com/godismyjudge95/abc-keys/releases/download/v2.3.0/abc-keys.apk';
-
-String _release({
-  Object? tag = 'v2.3.0',
-  Object? draft = false,
-  Object? prerelease = false,
-  List<Object?> assets = const [
-    {'name': 'notes.txt', 'browser_download_url': 'https://example.com/notes.txt'},
-    {'name': 'abc-keys.apk', 'browser_download_url': _apkUrl, 'size': 61234567},
-  ],
-}) =>
-    jsonEncode({'tag_name': tag, 'name': 'ABC Keys 2.3.0', 'draft': draft, 'prerelease': prerelease, 'assets': assets});
-
 void main() {
-  test('the latest release gives its version and APK', () {
-    expect(parseLatestRelease(_release()), (version: '2.3.0', apk: Uri.parse(_apkUrl)));
+  test('a tag URL gives its version and APK', () {
+    expect(releaseFromLocation('https://github.com/godismyjudge95/abc-keys/releases/tag/v2.2.0'), (
+      version: '2.2.0',
+      apk: Uri.parse('https://github.com/godismyjudge95/abc-keys/releases/download/v2.2.0/abc-keys.apk'),
+    ));
   });
 
   test('a tag without a v keeps its version', () {
-    expect(parseLatestRelease(_release(tag: '2.3.0'))?.version, '2.3.0');
+    expect(releaseFromLocation('https://github.com/godismyjudge95/abc-keys/releases/tag/2.3.0')?.version, '2.3.0');
   });
 
-  test('a draft or a prerelease is no release', () {
-    expect(parseLatestRelease(_release(draft: true)), isNull);
-    expect(parseLatestRelease(_release(prerelease: true)), isNull);
+  test('no Location is no release', () {
+    expect(releaseFromLocation(null), isNull);
+    expect(releaseFromLocation(''), isNull);
   });
 
-  test('a release without the APK is no release', () {
-    expect(parseLatestRelease(_release(assets: [])), isNull);
-    expect(
-      parseLatestRelease(
-        _release(
-          assets: [
-            {'name': 'abc-keys-2.3.0.apk', 'browser_download_url': _apkUrl},
-          ],
-        ),
-      ),
-      isNull,
-    );
-  });
-
-  test('anything else is no release', () {
-    for (final garbage in [
-      '',
-      'not json',
-      '<html>rate limited</html>',
-      'null',
-      '[]',
-      '{"message": "Not Found", "documentation_url": "https://docs.github.com"}',
-      _release(tag: 230),
-      _release(draft: 'false'),
-      _release(assets: ['abc-keys.apk']),
+  test('a URL that is not a release tag is no release', () {
+    for (final url in [
+      // Where releases/latest goes while there is no release.
+      'https://github.com/godismyjudge95/abc-keys/releases',
+      'https://github.com/login?return_to=%2Fgodismyjudge95%2Fabc-keys',
+      'https://github.com/someone-else/abc-keys/releases/tag/v2.2.0',
+      'http://github.com/godismyjudge95/abc-keys/releases/tag/v2.2.0',
+      'https://github.com/godismyjudge95/abc-keys/releases/tag/v2.3.0-beta',
+      'https://github.com/godismyjudge95/abc-keys/releases/tag/v2.2.0/../../evil',
+      '/godismyjudge95/abc-keys/releases/tag/v2.2.0',
     ]) {
-      expect(parseLatestRelease(garbage), isNull, reason: garbage);
+      expect(releaseFromLocation(url), isNull, reason: url);
+    }
+  });
+
+  test('garbage is no release', () {
+    for (final garbage in ['not a url', '{"tag_name": "v2.2.0"}', 'v2.2.0', ' \n ']) {
+      expect(releaseFromLocation(garbage), isNull, reason: garbage);
     }
   });
 }

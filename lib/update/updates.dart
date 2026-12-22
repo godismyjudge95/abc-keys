@@ -24,9 +24,7 @@ final class _FakeUpdates implements UpdatePlatform {
   Future<String> installedVersion() async => '0.0.0';
 
   @override
-  Future<String> latestReleaseJson() async =>
-      '{"tag_name": "v$version", "draft": false, "prerelease": false, '
-      '"assets": [{"name": "abc-keys.apk", "browser_download_url": "https://example.com/abc-keys.apk"}]}';
+  Future<String?> latestReleaseLocation() async => 'https://github.com/godismyjudge95/abc-keys/releases/tag/v$version';
 
   @override
   Future<void> download(Uri url, void Function(double share) onProgress) async {
