@@ -116,8 +116,12 @@ class _WordsCardState extends State<WordsCard> with TickerProviderStateMixin {
               return Stack(
                 children: [
                   Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Expanded(child: Center(child: Picture(choice.word))),
+                      SizedBox.square(
+                        dimension: min(tile.maxWidth, tile.maxHeight - label),
+                        child: Picture(choice.word),
+                      ),
                       SizedBox(
                         height: label,
                         child: right

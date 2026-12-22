@@ -135,9 +135,12 @@ class _FamiliesCardState extends State<FamiliesCard> with TickerProviderStateMix
   Widget _picture(Word word, {required bool found, required bool latest}) => LayoutBuilder(
     builder: (context, tile) {
       final label = min(30.0, tile.maxHeight * 0.2);
+      final side = min(tile.maxWidth, tile.maxHeight - label);
       final content = Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Expanded(
+          SizedBox.square(
+            dimension: side,
             child: Opacity(opacity: found ? 1 : 0.22, child: Picture(word)),
           ),
           SizedBox(
