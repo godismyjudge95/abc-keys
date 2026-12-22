@@ -149,46 +149,68 @@ void main() {
       );
     });
 
-    test('a lesson has at most two new items, and with three or more items none twice in a row', () {
-      var p = const Progress(manualUnit: 2);
-      for (final c in ['s', 'a', 't', 'p', null]) {
-        for (var seed = 0; seed < 20; seed++) {
-          final lesson = p.lesson(ItemKind.sound, today, Random(seed));
-          expect(lesson.length, lessonLength);
-          expect(lesson.where((it) => p.records[it] == null).toSet().length, lessThanOrEqualTo(2), reason: '$lesson');
-          if (lesson.toSet().length < 3) continue;
-          for (var i = 1; i < lesson.length; i++) {
-            expect(lesson[i], isNot(lesson[i - 1]), reason: 'no item twice in a row in $lesson');
+    test(
+      'a lesson has at most two new letters of the child unit, and with three or more items none twice in a row',
+      () {
+        var p = const Progress();
+        for (final c in ['s', 'a', 't', 'p', null]) {
+          for (var seed = 0; seed < 20; seed++) {
+            final lesson = p.lesson(ItemKind.sound, today, Random(seed));
+            expect(lesson.length, lessonLength);
+            expect(lesson.where((it) => p.records[it] == null).toSet().length, lessThanOrEqualTo(2), reason: '$lesson');
+            if (lesson.toSet().length < 3) continue;
+            for (var i = 1; i < lesson.length; i++) {
+              expect(lesson[i], isNot(lesson[i - 1]), reason: 'no item twice in a row in $lesson');
+            }
           }
+          if (c != null) p = p.right(sound(c), today);
         }
-        if (c != null) p = p.right(sound(c), today);
-      }
-    });
+      },
+    );
 
-    test('one new item, then learning items least recently seen first, then due reviews are chosen', () {
-      final p = const Progress(manualUnit: 2)
-          .right(sound('t'), today - 1)
-          .right(sound('s'), today - 3)
-          .right(sound('a'), today - 2)
+    test('new letters of the child unit, then learning letters least recently seen first, then due reviews', () {
+      final p = const Progress()
           .master(sound('p'), today - 1)
-          .master(sound('i'), today - 2)
-          .master(sound('n'), today + 4);
+          .right(sound('t'), today - 1)
+          .right(sound('s'), today - 3);
       final lesson = p.lesson(ItemKind.sound, today, random);
-      expect(lesson.toSet(), {sound('m'), sound('s'), sound('a'), sound('t'), sound('i')});
+      expect(lesson.toSet(), {sound('a'), sound('s'), sound('t'), sound('p')});
     });
 
-    test('chooses seen items before new ones', () {
-      final p = const Progress(manualUnit: 2).master(sound('s')).master(sound('a')).master(sound('t'));
-      final lesson = p.lesson(ItemKind.sound, today, random);
-      expect(lesson.toSet().containsAll({sound('p'), sound('s'), sound('a'), sound('t')}), isTrue);
+    test('when a grown-up raises the level, lower letters come as review at random, with two new letters', () {
+      final p = const Progress(manualUnit: 3);
+      final lowers = <Item>{};
+      for (var seed = 0; seed < 30; seed++) {
+        final lesson = p.lesson(ItemKind.sound, today, Random(seed));
+        final current = lesson.where((it) => it.unit == 3).toSet();
+        expect(current, {sound('g'), sound('o')}, reason: 'the first two new letters of unit 3, in teaching order');
+        lowers.addAll(lesson.where((it) => it.unit < 3));
+        expect(lesson.toSet().length, 5);
+      }
+      expect(lowers.length, greaterThan(5), reason: 'lower letters vary from lesson to lesson');
+    });
+
+    test('a new child spells five of the open words, different ones in different lessons', () {
+      final seen = <Item>{};
+      for (var seed = 0; seed < 30; seed++) {
+        final lesson = const Progress().lesson(ItemKind.word, today, Random(seed));
+        expect(lesson.toSet().length, 5);
+        expect(lesson.every((it) => it.unit <= 3), isTrue);
+        seen.addAll(lesson);
+      }
+      expect(seen.length, spellWords.where((it) => it.unit <= 3).length);
+    });
+
+    test('a word missed or helped last time comes back in the next lesson', () {
+      final p = const Progress().answered(word('dog'), today, firstTry: false, missed: true);
+      for (var seed = 0; seed < 20; seed++) {
+        expect(p.lesson(ItemKind.word, today, Random(seed)), contains(word('dog')));
+      }
     });
 
     test('sounds come from open units up to 6, words from units up to the child unit or 3', () {
       final sounds = const Progress(manualUnit: 8).lesson(ItemKind.sound, today, random);
-      expect(sounds.toSet(), {sound('s'), sound('a')});
-      final words = const Progress().lesson(ItemKind.word, today, random);
-      expect(words.toSet(), {word('map'), word('man')});
-      expect(words.every((it) => it.unit <= 3), isTrue);
+      expect(sounds.every((it) => it.unit <= 6), isTrue);
       final seenAll = spellWords.where((it) => it.unit <= 3).fold(const Progress(), (p, w) => p.right(WordItem(w), 1));
       expect(seenAll.lesson(ItemKind.word, today, random).every((it) => it.unit <= 3), isTrue);
     });
