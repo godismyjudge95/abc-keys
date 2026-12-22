@@ -210,45 +210,51 @@ final class Progress {
     return Progress(records: {...records, item: record}, manualUnit: manualUnit);
   }
 
-  /// [lessonLength] items to practise. They are chosen in this order: one item never seen, then items being learned
-  /// (the longest unseen first), then mastered items due for review, then other items of the open units. Seen items
-  /// are chosen before new ones, and a lesson has at most [newPerLesson] items never seen, so a new child meets sounds a
-  /// few at a time. With fewer items than places, the chosen items repeat about evenly.
+  /// [lessonLength] items to practise, chosen first by need, then at random:
   ///
-  /// The lesson is then shuffled, so a child cannot answer from the order. With three or more different items no item
-  /// comes twice in a row; with two, a strict no-repeat rule would make them alternate, which a child can learn.
+  /// - Sounds: up to [newPerLesson] letters never seen from the child's own unit, in teaching order, so a beginner
+  ///   meets sounds a few at a time; then letters being learned, the longest unseen first; then known letters due for
+  ///   review; then other letters of the open units at random. A letter of a lower unit counts as review even when it
+  ///   was never seen, because a grown-up who raises the level says the child knows it.
+  /// - Words: words missed or helped last time, the longest unseen first; then known words due for review; then other
+  ///   open words at random. A word is practice for sounds, so new words have no limit.
+  ///
+  /// Ties break at random. With fewer items than places, the chosen items repeat about evenly. The lesson is then
+  /// shuffled, so a child cannot answer from the order. With three or more different items no item comes twice in a
+  /// row; with two, a strict no-repeat rule would make them alternate, which a child can learn.
   List<Item> lesson(ItemKind kind, Day today, Random random) {
     final reach = kind.reach(unit);
     final open = [
       for (final item in kind.items)
         if (item.unit <= reach) item,
     ];
-    int order(Item it) => open.indexOf(it);
-    final picked = <Item>[];
-    final fresh = open.where((it) => records[it] == null);
-    if (fresh.isNotEmpty) picked.add(fresh.first);
-    picked.addAll(
-      open.where((it) => records[it] != null && !records[it]!.mastered).toList()..sort(
-        (a, b) => switch (records[a]!.lastSeen.compareTo(records[b]!.lastSeen)) {
-          0 => order(a).compareTo(order(b)),
+    final tieBreak = {for (final item in open) item: random.nextDouble()};
+    List<Item> by(Iterable<Item> items, int Function(Item) day) => items.toList()
+      ..sort(
+        (a, b) => switch (day(a).compareTo(day(b))) {
+          0 => tieBreak[a]!.compareTo(tieBreak[b]!),
           final c => c,
         },
+      );
+
+    final picked = <Item>[
+      if (kind == ItemKind.sound) ...open.where((it) => records[it] == null && it.unit == unit).take(newPerLesson),
+      ...by(
+        open.where(
+          (it) => switch (records[it]) {
+            null => false,
+            final r when r.mastered => false,
+            final r => kind == ItemKind.sound || r.streak == 0,
+          },
+        ),
+        (it) => records[it]!.lastSeen,
       ),
+      ...by(open.where((it) => records[it]?.mastered == true && records[it]!.due! <= today), (it) => records[it]!.due!),
+    ];
+    final rest = open.where(
+      (it) => !picked.contains(it) && (kind == ItemKind.word || records[it] != null || it.unit < unit),
     );
-    picked.addAll(
-      open.where((it) => records[it]?.mastered == true && records[it]!.due! <= today).toList()..sort(
-        (a, b) => switch (records[a]!.due!.compareTo(records[b]!.due!)) {
-          0 => order(a).compareTo(order(b)),
-          final c => c,
-        },
-      ),
-    );
-    final rest = open.where((it) => !picked.contains(it));
-    picked
-      ..addAll(rest.where((it) => records[it] != null).toList()..shuffle(random))
-      ..addAll(rest.where((it) => records[it] == null));
-    var unseen = 0;
-    final chosen = picked.where((it) => records[it] != null || unseen++ < newPerLesson).take(lessonLength).toList();
+    final chosen = [...picked, ...rest.toList()..shuffle(random)].take(lessonLength).toList();
     if (chosen.isEmpty) return chosen;
     final lesson = [for (var i = 0; i < lessonLength; i++) chosen[i % chosen.length]];
     if (chosen.length < 3) return lesson..shuffle(random);

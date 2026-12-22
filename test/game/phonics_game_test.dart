@@ -172,11 +172,13 @@ void main() {
     test('asks for the first word, and each filled box says its sound', () {
       final start = welcome(Hello.pickAGame).copyWith(learner: child()).on(const ModeChosen(Mode.spell));
       final first = start.state.spell.word;
-      expect([word('map'), word('man')], contains(first));
+      expect(first.unit, lessThanOrEqualTo(3));
       expect(start.played(), [const ModeIntro(Mode.spell), AskSpell(first.word)]);
-      final m = start.state.press('m');
+      final box = first.boxes.first;
+      expect(box.letters, hasLength(1), reason: 'every open word starts with a one-letter box');
+      final m = start.state.on(LetterPressed(box.letters.single));
       expect(m.state.phase, isA<Playing>());
-      expect(m.played(), [Phoneme.m]);
+      expect(m.played(), [box.phoneme]);
       expect(m.effects, contains(const WatchIdle()));
       expect(m.state.spell.typed, 1);
     });
