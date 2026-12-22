@@ -4,6 +4,8 @@ import '../game/phonics.dart';
 import '../game/progress.dart';
 import '../game_controller.dart';
 import '../profiles/profiles.dart';
+import '../update/release.dart';
+import '../update/updater.dart';
 import 'mode_button.dart';
 import 'theme.dart';
 
@@ -11,18 +13,20 @@ const _known = Color(0xFF3FB950);
 const _faint = Color(0x403B2E5A);
 const _danger = Color(0xFFFF5A5F);
 
-/// For the grown-up: each child's level and progress, and adding or removing a child. Letter keys do not reach the
-/// game while it shows; the app sees to that.
+/// For the grown-up: each child's level and progress, adding or removing a child, and the update when one is out.
+/// Letter keys do not reach the game while it shows; the app sees to that.
 class GrownUpScreen extends StatelessWidget {
-  const GrownUpScreen({super.key, required this.game, required this.onClose});
+  const GrownUpScreen({super.key, required this.game, required this.updater, required this.onClose});
 
   final GameController game;
+  final Updater? updater;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: game,
+    listenable: Listenable.merge([game, ?updater]),
     builder: (context, _) {
+      final release = updater?.available;
       final used = game.profiles.map((it) => it.avatar).toSet();
       final free = Avatar.values.where((it) => !used.contains(it)).toList();
       return Container(
@@ -45,6 +49,7 @@ class GrownUpScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
+            if (release != null) _UpdateRow(updater!, release),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
@@ -82,6 +87,73 @@ class GrownUpScreen extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// Says a newer version is out, and downloads and installs it on a tap.
+class _UpdateRow extends StatelessWidget {
+  const _UpdateRow(this.updater, this.release);
+
+  final Updater updater;
+  final Release release;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 48,
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(color: Palette.star.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(16)),
+    child: Row(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Label(
+              switch (updater.step) {
+                UpdateStep.idle => 'ABC Keys ${release.version} is ready.',
+                UpdateStep.downloading => 'Downloading ABC Keys ${release.version}',
+                UpdateStep.needsPermission => 'Turn on "Allow from this source" for ABC Keys, then tap Update again.',
+                UpdateStep.failed => 'The download did not finish. Check the Wi-Fi and try again.',
+              },
+              size: 16,
+              color: Palette.ink,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        if (updater.step == UpdateStep.downloading)
+          _Progress(updater.progress)
+        else
+          _Button('Update to ${release.version}', color: Palette.ink, onTap: updater.install),
+      ],
+    ),
+  );
+}
+
+class _Progress extends StatelessWidget {
+  const _Progress(this.share);
+
+  final double share;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Container(
+        width: 160,
+        height: 16,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: Palette.white, borderRadius: BorderRadius.circular(8)),
+        child: FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: share.clamp(0.04, 1),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: Palette.ink, borderRadius: BorderRadius.circular(5)),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      SizedBox(width: 44, child: Label('${(share * 100).round()}%', size: 16, color: Palette.ink)),
+    ],
   );
 }
 

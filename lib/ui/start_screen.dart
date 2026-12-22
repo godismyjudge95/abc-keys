@@ -10,7 +10,7 @@ import 'owl.dart';
 import 'theme.dart';
 
 /// Owlivia waves in the middle, between big mode buttons. A letter key starts Play; the game handles that.
-/// A small gear in the corner opens the grown-up screen after a long press.
+/// A small gear in the corner opens the grown-up screen after a long press. A dot on it says an update is ready there.
 class StartScreen extends StatelessWidget {
   const StartScreen({
     super.key,
@@ -18,12 +18,14 @@ class StartScreen extends StatelessWidget {
     required this.onModeChosen,
     required this.onOwlTapped,
     required this.onGrownUp,
+    this.updateAvailable = false,
   });
 
   final rive.File owl;
   final ValueChanged<Mode> onModeChosen;
   final VoidCallback onOwlTapped;
   final VoidCallback onGrownUp;
+  final bool updateAvailable;
 
   /// The width of a button column at the design size. A taller screen gives the owl more height, not the buttons less width.
   static const _columnWidth = 200.0;
@@ -38,6 +40,22 @@ class StartScreen extends StatelessWidget {
         top: 2,
         child: HoldButton(label: 'Grown-ups', icon: _Gear.new, onHeld: onGrownUp),
       ),
+      if (updateAvailable)
+        Positioned(
+          left: 25,
+          top: 2,
+          child: IgnorePointer(
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: Palette.star,
+                shape: BoxShape.circle,
+                border: Border.all(color: Palette.white, width: 1.5),
+              ),
+            ),
+          ),
+        ),
     ],
   );
 
