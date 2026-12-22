@@ -4,6 +4,7 @@ import 'package:abc_keys/game/clip.dart';
 import 'package:abc_keys/game/game.dart';
 import 'package:abc_keys/game/letter.dart';
 import 'package:abc_keys/game/mode.dart';
+import 'package:abc_keys/game/progress.dart';
 import 'package:flutter_test/flutter_test.dart' hide Retry;
 
 late Random random;
@@ -30,7 +31,7 @@ extension on GameState {
   Letter get sought => switch (round) {
     FindItRound(:final target) => target,
     AbcOrderRound(:final next) => next!,
-    ExploreRound() => throw StateError('Play has no letter to find'),
+    ExploreRound() || SoundsRound() || SpellRound() => throw StateError('only for Find and A to Z'),
   };
 
   GameState playAgain() => on(const CelebrationFinished()).state.on(const PlayAgain()).state;
@@ -84,8 +85,9 @@ void main() {
   });
 
   test('a mode button on the start screen starts that mode with its intro', () {
+    final withChild = startScreen.copyWith(learner: const Learner('child', Progress(), 1));
     for (final mode in Mode.values) {
-      final t = startScreen.on(ModeChosen(mode));
+      final t = withChild.on(ModeChosen(mode));
 
       expect(t.state.phase, isA<Playing>());
       expect(t.state.round.mode, mode);

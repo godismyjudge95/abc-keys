@@ -197,6 +197,8 @@ says_z	{Z} says
 ask_sound_which	Which letter says
 ask_sound_find	Find the letter that says
 new_letter	Here is a new letter!
+intro_sounds	Let's learn letter sounds!
+intro_spell	Let's spell words!
 who_is_playing	Who is playing?
 say_ant	Ant!
 say_bus	Bus!

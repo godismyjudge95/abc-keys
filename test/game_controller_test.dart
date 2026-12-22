@@ -6,7 +6,9 @@ import 'package:abc_keys/game/game.dart';
 import 'package:abc_keys/game/letter.dart';
 import 'package:abc_keys/game/mode.dart';
 import 'package:abc_keys/game/timing.dart';
+import 'package:abc_keys/game/progress.dart';
 import 'package:abc_keys/game_controller.dart';
+import 'package:abc_keys/profiles/profiles.dart';
 import 'package:flutter_test/flutter_test.dart' hide Retry;
 
 /// Every clip lasts one second.
@@ -63,7 +65,7 @@ void main() {
   Letter target() => switch (game.state.round) {
     FindItRound(:final target) => target,
     AbcOrderRound(:final next) => next!,
-    ExploreRound() => throw StateError('Play has no target'),
+    ExploreRound() || SoundsRound() || SpellRound() => throw StateError('only for Find and A to Z'),
   };
 
   testWidgets('a wait with no press after the prompt ends shows the area, then the key, and nothing more', (t) async {
@@ -123,5 +125,80 @@ void main() {
     game.onShown();
     expect(sounds.played.sublist(before), [const FindLetter(Letter.a)]);
     await finish(t);
+  });
+
+  group('who plays', () {
+    const fox = Profile('fox-1', Avatar.fox);
+    const panda = Profile('panda-1', Avatar.panda);
+    late MemoryProfileStore store;
+
+    GameController withChildren(List<Profile> profiles, {Map<String, Progress> progress = const {}}) {
+      store = MemoryProfileStore(profiles, progress);
+      return GameController(
+        welcome(Hello.pickAGame),
+        sounds,
+        store: store,
+        profiles: profiles,
+        progress: progress,
+        today: () => 20000,
+      );
+    }
+
+    testWidgets('with no child, Sounds makes one with the fox and starts at once', (t) async {
+      game = withChildren([]);
+      game.onEvent(const ModeChosen(Mode.sounds));
+      expect(game.state.round, isA<SoundsRound>());
+      expect(game.profiles.single.avatar, Avatar.fox);
+      expect(game.learner, game.profiles.single);
+      await t.pump();
+      expect(store.profiles, game.profiles);
+      await finish(t);
+    });
+
+    testWidgets('with one child, that child plays with their progress', (t) async {
+      game = withChildren([fox], progress: {fox.id: const Progress(manualUnit: 3)});
+      game.onEvent(const ModeChosen(Mode.spell));
+      expect(game.state.learner?.profileId, fox.id);
+      expect(game.state.learner?.progress.unit, 3);
+      expect(game.state.round, isA<SpellRound>());
+      await finish(t);
+    });
+
+    testWidgets('with two children, Owlivia asks who is playing, and a right answer is stored for that child', (
+      t,
+    ) async {
+      game = withChildren([fox, panda]);
+      game.onEvent(const ModeChosen(Mode.sounds));
+      expect(game.state.phase, const ChoosingLearner(Mode.sounds));
+      expect(sounds.played, [Line.whoIsPlaying]);
+      game.chooseLearner(panda);
+      expect(game.learner, panda);
+      final target = (game.state.round as SoundsRound).target!;
+      await t.pump(const Duration(seconds: 10));
+      game.onEvent(LetterPressed(target));
+      await t.pump();
+      expect(store.progress[panda.id]?.records[SoundItem(target)], isNotNull);
+      expect(game.progressOf(panda), store.progress[panda.id]);
+      expect(store.progress[fox.id], isNull);
+      await finish(t);
+    });
+
+    testWidgets('the grown-up sets a level, and removing the child who plays forgets them', (t) async {
+      game = withChildren([fox, panda]);
+      game.chooseLearner(fox);
+      game.setUnit(fox, 4);
+      expect(game.state.learner?.progress.unit, 4);
+      await t.pump();
+      expect(store.progress[fox.id]?.manualUnit, 4);
+      game.removeProfile(fox);
+      await t.pump();
+      expect(game.state.learner, isNull);
+      expect(store.profiles, [panda]);
+      expect(store.progress[fox.id], isNull);
+      final bear = game.addProfile(Avatar.bear);
+      await t.pump();
+      expect(store.profiles, [panda, bear]);
+      await finish(t);
+    });
   });
 }
