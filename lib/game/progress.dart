@@ -174,6 +174,9 @@ final List<_Gate> _gates = [
 
 const lessonLength = 5;
 
+/// The most items never seen in one lesson.
+const newPerLesson = 2;
+
 /// One child's records, and the unit a grown-up set by hand.
 final class Progress {
   const Progress({this.records = const {}, this.manualUnit = firstUnit});
@@ -207,10 +210,10 @@ final class Progress {
     return Progress(records: {...records, item: record}, manualUnit: manualUnit);
   }
 
-  /// [lessonLength] items to practise. First at most one item never seen, then items being learned (the longest
-  /// unseen first), then mastered items due for review, then other items of the open units. Seen items fill before
-  /// new ones, so a child meets a second new item only when fewer than [lessonLength] items were seen. With fewer
-  /// items than places, items repeat, never one right after itself.
+  /// [lessonLength] items to practise. First one item never seen, then items being learned (the longest unseen
+  /// first), then mastered items due for review, then other items of the open units. Seen items fill before new ones,
+  /// and a lesson has at most [newPerLesson] items never seen, so a new child meets sounds a few at a time. With fewer
+  /// items than places, the lesson's items repeat, never one right after itself: s, a, s, a, s.
   List<Item> lesson(ItemKind kind, Day today, Random random) {
     final reach = kind.reach(unit);
     final open = [
@@ -241,9 +244,11 @@ final class Progress {
     picked
       ..addAll(rest.where((it) => records[it] != null).toList()..shuffle(random))
       ..addAll(rest.where((it) => records[it] == null));
-    final lesson = picked.take(lessonLength).toList();
+    var unseen = 0;
+    final lesson = picked.where((it) => records[it] != null || unseen++ < newPerLesson).take(lessonLength).toList();
+    final items = lesson.toSet();
     while (lesson.isNotEmpty && lesson.length < lessonLength) {
-      final others = open.where((it) => it != lesson.last).toList();
+      final others = items.where((it) => it != lesson.last).toList();
       if (others.isEmpty) break;
       lesson.add(others[random.nextInt(others.length)]);
     }

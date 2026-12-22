@@ -126,13 +126,21 @@ void main() {
   });
 
   group('lesson', () {
-    test('a new child gets the first sound first, then the rest of unit 1', () {
+    test('a new child meets two sounds, s first, never one twice in a row', () {
       final lesson = const Progress().lesson(ItemKind.sound, today, random);
-      expect(lesson.first, sound('s'));
-      expect(lesson.length, lessonLength);
-      expect(lesson.take(4).toSet(), {sound('s'), sound('a'), sound('t'), sound('p')});
-      for (var i = 1; i < lesson.length; i++) {
-        expect(lesson[i], isNot(lesson[i - 1]), reason: 'no item twice in a row');
+      expect(lesson, [sound('s'), sound('a'), sound('s'), sound('a'), sound('s')]);
+    });
+
+    test('a lesson has at most two new items, however many letters were seen', () {
+      var p = const Progress(manualUnit: 2);
+      for (final c in ['s', 'a', 't', 'p', null]) {
+        final lesson = p.lesson(ItemKind.sound, today, random);
+        expect(lesson.length, lessonLength);
+        expect(lesson.where((it) => p.records[it] == null).toSet().length, lessThanOrEqualTo(2), reason: '$lesson');
+        for (var i = 1; i < lesson.length; i++) {
+          expect(lesson[i], isNot(lesson[i - 1]), reason: 'no item twice in a row in $lesson');
+        }
+        if (c != null) p = p.right(sound(c), today);
       }
     });
 
