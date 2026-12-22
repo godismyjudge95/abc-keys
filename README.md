@@ -78,7 +78,7 @@ The layout is designed for a phone in landscape, 846 by 411 logical pixels. `Sta
 
 ## Changing the content
 
-**Sounds.** `tools/clips.tsv` lists every spoken clip and its text. `voice/candy/` holds one source recording per clip, and both folders are kept so the clips can be made again. `tools/gen-audio.sh` converts them to `assets/audio/` (mono WAV, 22050 Hz, silence trimmed) and makes the tones. To use another voice, record one file per clip and run `VOICE_DIR=path/to/recordings tools/gen-audio.sh`. `ENGINE=macos_say tools/gen-audio.sh` makes a quick draft with the macOS voice. A clip with no recording yet gets a macOS draft with a warning, so new clips work before they are recorded. The Sounds and Spell clips are such drafts today.
+**Sounds.** `tools/clips.tsv` lists every spoken clip and its text. `voice/candy/` holds one source recording per clip, and both folders are kept so the clips can be made again. `tools/gen-audio.sh` converts them to `assets/audio/` (mono WAV, 22050 Hz, silence trimmed) and makes the tones. To use another voice, record one file per clip and run `VOICE_DIR=path/to/recordings tools/gen-audio.sh`. `ENGINE=macos_say tools/gen-audio.sh` makes a quick draft with the macOS voice. A clip with no recording yet gets a macOS draft with a warning, so new clips work before they are recorded. The voice adds an "uh" to most single sounds it says alone, so `tools/cut-sounds.sh` cuts those sounds (the vowels, the stops, and sh, th, ng, ks, kw) out of Candy's word recordings; run it before `tools/gen-audio.sh`.
 
 **Pictures.** `tools/pictures.tsv` maps each word to an image from Microsoft's Fluent Emoji. `tools/fetch-pictures.sh` downloads them to `assets/pictures/`.
 
