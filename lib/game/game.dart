@@ -756,7 +756,20 @@ List<Clip> _prompt(Round round) => switch (round) {
     target.phoneme,
   ],
   SoundsRound() => const [],
-  SpellRound(:final word, :final done) => [if (!done) AskSpell(word.word)],
+  // Spell walks the child through the word: it is sounded out, then each sound is asked for. After a miss the word is
+  // sounded out again; after two, Owlivia says which letters make the sound, and the key glows.
+  SpellRound(:final word, :final box?, :final typed, :final misses) => [
+    if (typed == 0 && misses == 0) ...[
+      AskSpell(word.word),
+      for (final box in word.boxes) box.phoneme,
+      SayWord(word.word),
+    ] else if (misses > 0) ...[
+      SayWord(word.word),
+      for (final box in word.boxes) box.phoneme,
+    ],
+    if (misses >= 2) ..._says(box) else ...[AskSound.which, box.phoneme],
+  ],
+  SpellRound() => const [],
 };
 
 /// The clip that starts the question itself. A new sound is taught first, so its question starts at [SoundsRound.ask].
@@ -902,9 +915,9 @@ Transition _press(GameState state, Letter letter, Random random) {
       if (next == null || box == null) throw StateError('a spelled word waits in Settling or a party');
       if (letter != next) {
         return _answered(state.copyWith(round: round.copyWith(misses: round.misses + 1, slipped: true)), [
+          ..._says(letter.grapheme),
           Tone.boop,
-          SayWord(round.word.word),
-          box.phoneme,
+          _pick(Retry.values, random),
         ], Reaction.wrong);
       }
       final typed = round.copyWith(typed: round.typed + 1, helped: round.helped || round.hint != null);
@@ -917,7 +930,7 @@ Transition _press(GameState state, Letter letter, Random random) {
 Transition _spelled(GameState state, SpellRound round, Grapheme box, Random random) {
   if (!round.done) {
     return Transition(state.copyWith(round: round), [
-      _play([box.phoneme]),
+      _play([box.phoneme, ..._prompt(round)]),
       const React(Reaction.pressed),
       const WatchIdle(),
     ]);

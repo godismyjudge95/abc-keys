@@ -269,16 +269,23 @@ void main() {
   });
 
   group('Spell', () {
-    test('asks for the first word, and each filled box says its sound', () {
+    test('asks for the word, sounds it out, says it, and asks for the first sound; a filled box asks for the next', () {
       final start = welcome(Hello.pickAGame).copyWith(learner: child()).on(const ModeChosen(Mode.spell));
       final first = start.state.spell.word;
       expect(first.unit, lessThanOrEqualTo(3));
-      expect(start.played(), [const ModeIntro(Mode.spell), AskSpell(first.word)]);
       final box = first.boxes.first;
+      expect(start.played(), [
+        const ModeIntro(Mode.spell),
+        AskSpell(first.word),
+        for (final box in first.boxes) box.phoneme,
+        SayWord(first.word),
+        AskSound.which,
+        box.phoneme,
+      ]);
       expect(box.letters, hasLength(1), reason: 'every open word starts with a one-letter box');
       final m = start.state.on(LetterPressed(box.letters.single));
       expect(m.state.phase, isA<Playing>());
-      expect(m.played(), [box.phoneme]);
+      expect(m.played(), [box.phoneme, AskSound.which, first.boxes[1].phoneme]);
       expect(m.effects, contains(const WatchIdle()));
       expect(m.state.spell.typed, 1);
     });
@@ -302,12 +309,22 @@ void main() {
       expect(t.state.press('c').effects, [const Settle()], reason: 'the next word is not asked yet');
       final next = t.state.on(const Settled());
       expect(next.state.spell.word, word('cat'));
-      expect(next.played(), [const AskSpell(Word('cat'))]);
+      expect(next.played(), [
+        const AskSpell(Word('cat')),
+        Phoneme.k,
+        Phoneme.a,
+        Phoneme.t,
+        const SayWord(Word('cat')),
+        AskSound.which,
+        Phoneme.k,
+      ]);
     });
 
-    test('a wrong key says the word and the sound of the box, shows more of the keyboard, and the word comes back', () {
+    test('a wrong key says what that letter says, shows more of the keyboard, and the word comes back', () {
       final wrong = playing(SpellRound([word('map'), word('cat'), word('dog'), word('pig')])).type('m').press('o');
-      expect(wrong.played(), [Tone.boop, const SayWord(Word('map')), Phoneme.a]);
+      final played = wrong.played();
+      expect(played.sublist(0, 3), [LetterSays(letter('o')), Phoneme.o, Tone.boop]);
+      expect(played.last, isA<Retry>());
       expect(wrong.effects, contains(const React(Reaction.wrong)));
       expect(wrong.state.phase, isA<Settling>());
       expect(wrong.state.round.hint, Hint(letter('a'), HintLevel.area));
@@ -317,6 +334,28 @@ void main() {
       final done = a.state.press('p');
       expect(done.state.spell.queue.map((it) => it.word.text), ['map', 'cat', 'dog', 'map', 'pig']);
       expect(done.saved()!.records[WordItem(word('map'))]!.streak, 0);
+    });
+
+    test('after a miss the word is sounded out again; after two, Owlivia says which letter makes the sound', () {
+      final once = playing(SpellRound([word('map'), word('cat')])).type('m').press('o').state;
+      expect(once.on(const Settled()).played(), [
+        const SayWord(Word('map')),
+        Phoneme.m,
+        Phoneme.a,
+        Phoneme.p,
+        AskSound.which,
+        Phoneme.a,
+      ]);
+      final twice = once.on(const Settled()).state.press('o').state;
+      expect(twice.on(const Settled()).played(), [
+        const SayWord(Word('map')),
+        Phoneme.m,
+        Phoneme.a,
+        Phoneme.p,
+        LetterSays(letter('a')),
+        Phoneme.a,
+      ]);
+      expect(twice.round.hint, Hint(letter('a'), HintLevel.key));
     });
 
     test('the last word makes a party', () {
