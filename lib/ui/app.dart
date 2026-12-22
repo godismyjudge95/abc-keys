@@ -13,6 +13,8 @@ import '../game_controller.dart';
 import '../keys.dart';
 import '../platform/browser.dart';
 import '../profiles/profiles.dart';
+import '../update/updater.dart';
+import '../update/updates.dart';
 import 'game_screen.dart';
 import 'grown_up_screen.dart';
 import 'mode_button.dart';
@@ -54,6 +56,18 @@ class _RootState extends State<_Root> {
   AppLifecycleListener? _lifecycle;
   final _focus = FocusNode();
   var _grownUp = false;
+  final Updater? _updater = updaterForThisDevice();
+  AppLifecycleListener? _updates;
+
+  @override
+  void initState() {
+    super.initState();
+    final updater = _updater;
+    if (updater == null) return;
+    unawaited(updater.check());
+    // The updater asks GitHub at most once an hour, however often the app comes back.
+    _updates = AppLifecycleListener(onShow: () => unawaited(updater.check()));
+  }
 
   @override
   void didChangeDependencies() {
@@ -98,6 +112,8 @@ class _RootState extends State<_Root> {
   @override
   void dispose() {
     _lifecycle?.dispose();
+    _updates?.dispose();
+    _updater?.dispose();
     _game?.dispose();
     _focus.dispose();
     super.dispose();
@@ -120,8 +136,11 @@ class _RootState extends State<_Root> {
                 child: game == null || owl == null
                     ? _Loading(progress: _progress)
                     : _grownUp
-                    ? GrownUpScreen(game: game, onClose: () => setState(() => _grownUp = false))
-                    : ListenableBuilder(listenable: game, builder: (context, _) => _screen(game, owl)),
+                    ? GrownUpScreen(game: game, updater: _updater, onClose: () => setState(() => _grownUp = false))
+                    : ListenableBuilder(
+                        listenable: Listenable.merge([game, ?_updater]),
+                        builder: (context, _) => _screen(game, owl),
+                      ),
               ),
               if (Browser.available) ...[
                 const Positioned(top: 6, right: 6, child: _FullScreenButton()),
@@ -147,6 +166,7 @@ class _RootState extends State<_Root> {
           onModeChosen: (mode) => game.onEvent(ModeChosen(mode)),
           onOwlTapped: () => game.onEvent(const Repeat()),
           onGrownUp: () => setState(() => _grownUp = true),
+          updateAvailable: _updater?.available != null,
         )
       : GameScreen(
           state: game.state,
