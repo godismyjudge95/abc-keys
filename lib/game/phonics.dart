@@ -41,6 +41,9 @@ enum Phoneme implements Clip {
 final class Grapheme {
   const Grapheme(this.text, this.phoneme);
 
+  /// One letter, or a two-letter spelling that a unit teaches.
+  factory Grapheme.of(String text) => text.length == 1 ? Letter.of(text).grapheme : Grapheme(text, _digraphs[text]!);
+
   final String text;
   final Phoneme phoneme;
 
@@ -48,6 +51,10 @@ final class Grapheme {
 
   /// The unit that teaches this spelling.
   int get unit => text.length == 1 ? Letter.of(text).unit : _digraphUnits[text]!;
+
+  /// A word that has this sound, said after a Sounds answer. "bath" and "ring" have it at the end, as "fox" has X's.
+  /// A two-letter spelling of a sound that one letter also spells, such as ck, has none.
+  Word get keyWord => text.length == 1 ? Letter.of(text).keyWord : Word(_digraphKeyWords[text]!);
 
   @override
   bool operator ==(Object other) => other is Grapheme && other.text == text;
@@ -70,6 +77,8 @@ const _digraphs = {
 };
 
 const _digraphUnits = {'ck': 4, 'll': 5, 'gg': 5, 'sh': 7, 'ch': 7, 'th': 7, 'ng': 7};
+
+const _digraphKeyWords = {'sh': 'ship', 'ch': 'chick', 'th': 'bath', 'ng': 'ring'};
 
 /// The first unit and the last. A child's level is a unit number.
 const firstUnit = 1;
@@ -180,8 +189,7 @@ final class SpellWord {
   String toString() => 'SpellWord(${word.text})';
 
   static List<Grapheme> _boxes(String spelling) => [
-    for (final match in RegExp(r'\[(\w\w)\]|\w').allMatches(spelling))
-      if (match[1] case final pair?) Grapheme(pair, _digraphs[pair]!) else Letter.of(match[0]!).grapheme,
+    for (final match in RegExp(r'\[(\w\w)\]|\w').allMatches(spelling)) Grapheme.of(match[1] ?? match[0]!),
   ];
 }
 

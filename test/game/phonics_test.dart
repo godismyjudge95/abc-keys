@@ -32,6 +32,16 @@ void main() {
     }
   });
 
+  test('sh ch th ng have key words with their sound; a single letter keeps its own', () {
+    expect(
+      [
+        for (final text in ['sh', 'ch', 'th', 'ng', 's']) Grapheme.of(text).keyWord.text,
+      ],
+      ['ship', 'chick', 'bath', 'ring', 'sun'],
+    );
+    expect(Grapheme.of('sh').phoneme, Phoneme.sh);
+  });
+
   test('two-letter boxes are one sound each', () {
     final duck = spellWords.firstWhere((it) => it.word.text == 'duck');
     expect(duck.boxes.map((it) => it.text), ['d', 'u', 'ck']);
