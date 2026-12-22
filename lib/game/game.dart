@@ -385,7 +385,8 @@ final class Phrases {
 
 const _keep = Object();
 
-/// [shown] is the last letter the child pressed, drawn big on the card until the next prompt starts.
+/// [shown] is the last answer the child typed, drawn big on the card until the next prompt starts: one letter, or a
+/// two-letter spelling in Sounds.
 /// [pictured] is the picture on the card. After a correct press in Pictures or A to Z it is the found letter's word,
 /// though the round has already moved on, until the next prompt starts.
 /// [phrases] is required, so no new state can forget which phrases were said.
@@ -402,7 +403,7 @@ final class GameState {
 
   final Round round;
   final Phrases phrases;
-  final Letter? shown;
+  final Grapheme? shown;
   final Phase phase;
   final Word? pictured;
   final Learner? learner;
@@ -417,7 +418,7 @@ final class GameState {
   }) => GameState(
     round ?? this.round,
     phrases ?? this.phrases,
-    shown: identical(shown, _keep) ? this.shown : shown as Letter?,
+    shown: identical(shown, _keep) ? this.shown : shown as Grapheme?,
     phase: phase ?? this.phase,
     pictured: identical(pictured, _keep) ? this.pictured : pictured,
     learner: identical(learner, _keep) ? this.learner : learner as Learner?,
@@ -438,7 +439,7 @@ final class GameState {
 
   @override
   String toString() =>
-      'GameState($round, shown: ${shown?.char}, phase: ${phase.runtimeType}, pictured: $pictured, learner: $learner)';
+      'GameState($round, shown: ${shown?.text}, phase: ${phase.runtimeType}, pictured: $pictured, learner: $learner)';
 }
 
 sealed class GameEvent {
@@ -627,7 +628,7 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
     Playing() => Transition(
       state,
       _orElse(_ask(state.round), [
-        if (state.shown case final shown?) _play([LetterName(shown)]),
+        if (state.shown case final shown?) _play([for (final letter in shown.letters) LetterName(letter)]),
       ]),
     ),
     Settling() => _prompted(state),
@@ -788,7 +789,7 @@ Transition _press(GameState state, Letter letter, Random random) {
   switch (state.round) {
     case ExploreRound(:final presses):
       final count = presses + 1;
-      final next = state.copyWith(round: ExploreRound(count), shown: letter, pictured: null);
+      final next = state.copyWith(round: ExploreRound(count), shown: letter.grapheme, pictured: null);
       if (count % explorePressesPerParty == 0) return _party(next, [LetterName(letter)], Reaction.pressed, random);
       return Transition(next, [
         _play([LetterName(letter)]),
@@ -802,21 +803,21 @@ Transition _press(GameState state, Letter letter, Random random) {
       if (stars == starsPerParty) {
         final found = FindItRound(round.cue, round.target, stars: stars);
         return _party(
-          state.copyWith(round: found, shown: letter, pictured: found.picture),
+          state.copyWith(round: found, shown: letter.grapheme, pictured: found.picture),
           [answer],
           Reaction.correct,
           random,
         );
       }
       final next = FindItRound(round.cue, _pickTarget(letter, random), stars: stars);
-      return _praised(state.copyWith(round: next, shown: letter, pictured: round.picture), [answer], random);
+      return _praised(state.copyWith(round: next, shown: letter.grapheme, pictured: round.picture), [answer], random);
 
     case final AbcOrderRound round:
       final expected = round.next;
       if (expected == null) throw StateError('a finished A to Z round only exists after its party starts');
       if (letter != expected) return _miss(state, round.copyWith(misses: round.misses + 1), letter, random);
       final advanced = AbcOrderRound(done: round.done + 1);
-      final next = state.copyWith(round: advanced, shown: letter, pictured: letter.word);
+      final next = state.copyWith(round: advanced, shown: letter.grapheme, pictured: letter.word);
       final answer = IsFor(letter.word);
       if (advanced.next == null) return _party(next, [answer], Reaction.correct, random);
       return _answered(next, [answer, Tone.chime], Reaction.correct);
@@ -828,7 +829,7 @@ Transition _press(GameState state, Letter letter, Random random) {
         return _answered(
           state.copyWith(
             round: round.copyWith(misses: round.misses + 1),
-            shown: letter,
+            shown: letter.grapheme,
           ),
           [..._says(letter.grapheme), Tone.boop, _pick(Retry.values, random)],
           Reaction.wrong,
@@ -846,7 +847,7 @@ Transition _press(GameState state, Letter letter, Random random) {
       final answered = state.copyWith(
         round: next,
         learner: learner.withProgress(progress),
-        shown: letter,
+        shown: letter.grapheme,
         pictured: letter.keyWord,
       );
       final answer = [..._says(letter.grapheme), SayWord(letter.keyWord)];
@@ -930,7 +931,7 @@ Transition _party(GameState state, List<Clip> answer, Reaction reaction, Random 
 }
 
 Transition _miss(GameState state, Round round, Letter pressed, Random random) => _answered(
-  state.copyWith(round: round, shown: pressed, pictured: round.picture),
+  state.copyWith(round: round, shown: pressed.grapheme, pictured: round.picture),
   [LetterName(pressed), Tone.boop, _pick(Retry.values, random)],
   Reaction.wrong,
 );

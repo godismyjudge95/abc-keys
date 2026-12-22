@@ -337,7 +337,7 @@ class _LetterCardState extends State<_LetterCard> with TickerProviderStateMixin 
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: state.shown?.color ?? Palette.white,
+          color: state.shown?.letters.first.color ?? Palette.white,
           borderRadius: BorderRadius.circular(36),
           boxShadow: [shadow(10)],
         ),
@@ -375,12 +375,16 @@ class _CardLetter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final letter = state.shown;
+    final shown = state.shown;
     final round = state.round;
     final hint = round.hint?.revealed;
     // Sounds shows letters as books do, in lowercase.
     final lower = round is SoundsRound;
-    if (letter != null) return _BigLetter(letter: letter, color: Palette.white, size: size, lowerOnly: lower);
+    if (shown != null) {
+      return lower || shown.letters.length > 1
+          ? Label(shown.text, size: size, color: Palette.white)
+          : _BigLetter(letter: shown.letters.single, color: Palette.white, size: size);
+    }
     if (round case SoundsRound(isNew: true, :final target?)) {
       return Label(target.text, size: size, color: target.letters.first.color);
     }

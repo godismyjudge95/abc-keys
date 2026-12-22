@@ -125,7 +125,7 @@ void main() {
     test('a right answer says the letter, its sound and its word, shows the word and saves progress', () {
       final t = sounds('mats').press('m');
       expect(t.state.phase, isA<Settling>());
-      expect(t.state.shown, letter('m'));
+      expect(t.state.shown, letter('m').grapheme);
       expect(t.state.pictured, const Word('map'));
       final played = t.played();
       expect(played.sublist(0, 4), [LetterSays(letter('m')), Phoneme.m, const SayWord(Word('map')), Tone.chime]);
