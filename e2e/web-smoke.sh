@@ -80,21 +80,37 @@ for key in Tab Escape Backspace F5 F1 Alt; do agent-browser press "$key" >/dev/n
 sleep 0.5
 check "the keys the game keeps do not reach the browser" "$(js 'location.href + history.length')" "$before"
 
-# The rail's buttons at 1280 by 720, under the home button: Play, Find, A to Z, Pictures, Sounds, Spell.
-for mode in find:226 abc:333 pictures:440; do
-  agent-browser mouse move 82 "${mode#*:}" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null
+# At 1280 by 720: the menu button at the top left of the game screen, and the menu's grid of mode buttons, four a row:
+# Play, Find, A to Z, Pictures, then Sounds, Spell, Words, Families.
+click() { agent-browser mouse move "$1" "$2" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null; }
+mode() {
+  local x y
+  case "$1" in
+    find) x=713 y=235 ;; abc) x=936 y=235 ;; pictures) x=1158 y=235 ;;
+    sounds) x=491 y=551 ;; spell) x=713 y=551 ;; words) x=936 y=551 ;; families) x=1158 y=551 ;;
+  esac
+  click 48 48
+  sleep 1.5
+  click "$x" "$y"
+}
+
+click 48 48
+sleep 1.5
+shot menu
+for name in find abc pictures; do
+  mode "$name"
   sleep 3
-  shot "mode-${mode%%:*}"
+  shot "mode-$name"
 done
 agent-browser press q >/dev/null
 sleep 0.4
 shot pictures-wrong
 
-# With no child yet, Sounds and Spell make one and start at once.
-for mode in sounds:547 spell:654; do
-  agent-browser mouse move 82 "${mode#*:}" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null
+# With no child yet, the modes that follow a child make one and start at once.
+for name in sounds spell words families; do
+  mode "$name"
   sleep 3
-  shot "mode-${mode%%:*}"
+  shot "mode-$name"
 done
 
 agent-browser set viewport 390 844 >/dev/null

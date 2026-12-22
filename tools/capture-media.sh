@@ -12,12 +12,17 @@ mkdir -p "$OUT"
 
 shot() { agent-browser screenshot "$TMP/$1.png" >/dev/null && ffmpeg -loglevel error -y -i "$TMP/$1.png" -vf scale=960:-1 "$OUT/$1.png"; }
 press() { for k in "$@"; do agent-browser press "$k" >/dev/null; sleep "${GAP:-0.9}"; done; }
-# The rail's buttons at 1280 by 720, from the top: Play, Find, A to Z, Pictures, Sounds, Spell.
-rail() {
-  local y; case "$1" in play) y=70 ;; find) y=186 ;; abc) y=302 ;; pictures) y=418 ;; sounds) y=534 ;; spell) y=650 ;; esac
-  agent-browser mouse move 82 "$y" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null; sleep 2.5
+# At 1280 by 720: the menu button at the top left of the game screen, then a mode in the menu's grid, four a row:
+# Play, Find, A to Z, Pictures, then Sounds, Spell, Words, Families.
+click() { agent-browser mouse move "$1" "$2" >/dev/null; agent-browser mouse down >/dev/null; agent-browser mouse up >/dev/null; }
+mode() {
+  local x y
+  case "$1" in
+    play) x=491 y=235 ;; find) x=713 y=235 ;; abc) x=936 y=235 ;; pictures) x=1158 y=235 ;;
+    sounds) x=491 y=551 ;; spell) x=713 y=551 ;; words) x=936 y=551 ;; families) x=1158 y=551 ;;
+  esac
+  click 48 48; sleep 1.5; click "$x" "$y"; sleep 2.5
 }
-
 agent-browser set viewport 1280 720 >/dev/null
 agent-browser open "$URL" >/dev/null
 CLIPS=$(($(grep -cv -e '^#' -e '^$' "$(dirname "$0")/clips.tsv") + 3))
@@ -25,23 +30,23 @@ ready='performance.setResourceTimingBufferSize(5000); performance.getEntriesByTy
 for _ in $(seq 400); do [ "$(agent-browser eval "$ready" | tr -d '"')" -ge "$CLIPS" ] 2>/dev/null && break; sleep 0.5; done
 sleep 3
 shot start
-press a # leaves the start screen, which has no rail
+press a # leaves the start screen for the game screen, where the menu button is
 
-rail abc
+mode abc
 GAP=1.6 press a b c d
 shot abc-order
 
-rail pictures
+mode pictures
 sleep 1
 shot pictures
 
-rail find
+mode find
 press q
 sleep 20
 shot find-hint
 
 # Recorded last, for the same reason.
-rail play
+mode play
 agent-browser record start "$TMP/clip.webm" >/dev/null
 sleep 1.5
 GAP=0.7 press h e l l o w o r l d a b c d e

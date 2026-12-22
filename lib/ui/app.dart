@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:rive/rive.dart' as rive;
 
 import '../audio/sound_board.dart';
+import '../game/families.dart';
 import '../game/game.dart';
 import '../game/letter.dart';
 import '../game/phonics.dart';
@@ -81,6 +82,7 @@ class _RootState extends State<_Root> {
     final words = {
       for (final letter in Letter.values) ...[letter.word, letter.keyWord],
       for (final it in spellWords) it.word,
+      for (final family in families) ...family.words,
     };
     final pictures = Future.wait([
       for (final word in words) precacheImage(AssetImage('assets/pictures/${word.picture}.png'), context),

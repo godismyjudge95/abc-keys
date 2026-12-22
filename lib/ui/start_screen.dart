@@ -9,8 +9,9 @@ import 'mode_button.dart';
 import 'owl.dart';
 import 'theme.dart';
 
-/// Owlivia waves in the middle, between big mode buttons. A letter key starts Play; the game handles that.
-/// A small gear in the corner opens the grown-up screen after a long press. A dot on it says an update is ready there.
+/// The menu: Owlivia waves at the left, and the mode buttons fill a grid at the right. A letter key starts Play; the
+/// game handles that. A small gear in the corner opens the grown-up screen after a long press. A dot on it says an
+/// update is ready there.
 class StartScreen extends StatelessWidget {
   const StartScreen({
     super.key,
@@ -27,14 +28,38 @@ class StartScreen extends StatelessWidget {
   final VoidCallback onGrownUp;
   final bool updateAvailable;
 
-  /// The width of a button column at the design size. A taller screen gives the owl more height, not the buttons less width.
-  static const _columnWidth = 200.0;
-  static const _gap = 16.0;
+  static const _owlSize = 230.0;
+  static const _gap = 14.0;
+  static const _columns = 4;
+
+  /// Room above the grid for the web download badge, which sits at the top in the middle.
+  static const _top = 58.0;
 
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      _buttons(),
+      Padding(
+        padding: const EdgeInsets.all(_gap),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: _owlSize,
+              child: Transform.translate(
+                // Moves the slot right by the character's lean, so the owl itself is centered.
+                offset: const Offset(_owlSize * Character.lean, 0),
+                child: Owl(file: owl, mood: Mood.wave, onTap: onOwlTapped),
+              ),
+            ),
+            const SizedBox(width: _gap),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: _top - _gap),
+                child: _grid(),
+              ),
+            ),
+          ],
+        ),
+      ),
       Positioned(
         left: 2,
         top: 2,
@@ -59,44 +84,34 @@ class StartScreen extends StatelessWidget {
     ],
   );
 
-  Widget _buttons() => Padding(
-    padding: const EdgeInsets.all(_gap),
-    child: LayoutBuilder(
-      builder: (context, box) {
-        final owlSize = min(box.maxHeight, box.maxWidth - 2 * (_columnWidth + _gap));
-        return Row(
-          children: [
-            Expanded(child: _column(Mode.values.sublist(0, 3))),
-            const SizedBox(width: _gap),
-            SizedBox.square(
-              dimension: owlSize,
-              child: Transform.translate(
-                // Moves the slot right by the character's lean, so the owl itself is centered.
-                offset: Offset(owlSize * Character.lean, 0),
-                child: Owl(file: owl, mood: Mood.wave, onTap: onOwlTapped),
-              ),
+  /// [_columns] buttons a row. More modes add rows, and the buttons get shorter, not narrower.
+  Widget _grid() {
+    const modes = Mode.values;
+    final rows = (modes.length / _columns).ceil();
+    return Column(
+      children: [
+        for (var row = 0; row < rows; row++) ...[
+          if (row > 0) const SizedBox(height: _gap),
+          Expanded(
+            child: Row(
+              children: [
+                for (var column = 0; column < _columns; column++) ...[
+                  if (column > 0) const SizedBox(width: _gap),
+                  Expanded(child: _button(modes.elementAtOrNull(row * _columns + column))),
+                ],
+              ],
             ),
-            const SizedBox(width: _gap),
-            Expanded(child: _column(Mode.values.sublist(3))),
-          ],
-        );
-      },
-    ),
-  );
-
-  Widget _column(List<Mode> modes) => Column(
-    children: [
-      for (final (i, mode) in modes.indexed) ...[
-        if (i > 0) const SizedBox(height: _gap),
-        Expanded(
-          child: SizedBox(
-            width: double.infinity,
-            child: ModeButton(mode: mode, filled: true, iconSize: 44, onTap: () => onModeChosen(mode)),
           ),
-        ),
+        ],
       ],
-    ],
-  );
+    );
+  }
+
+  Widget _button(Mode? mode) => mode == null
+      ? const SizedBox.shrink()
+      : SizedBox.expand(
+          child: ModeButton(mode: mode, filled: true, iconSize: 40, onTap: () => onModeChosen(mode)),
+        );
 }
 
 class _Gear extends CustomPainter {

@@ -58,7 +58,7 @@ class GrownUpScreen extends StatelessWidget {
                     if (game.profiles.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Label('No children yet. Sounds and Spell add one.', size: 16, color: _faint),
+                        child: Label('No children yet. Sounds, Spell, Words and Families add one.', size: 16, color: _faint),
                       ),
                     for (final profile in game.profiles)
                       _ChildRow(key: ValueKey(profile.id), game: game, profile: profile),

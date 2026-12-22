@@ -47,6 +47,8 @@ extension ModeLook on Mode {
     Mode.picture => const Color(0xFF3EA6F3),
     Mode.sounds => const Color(0xFFE85DBA),
     Mode.spell => const Color(0xFF14B8A6),
+    Mode.words => const Color(0xFFFF5A5F),
+    Mode.families => const Color(0xFF6C7BFF),
   };
 
   /// The name is for grown-ups; the icon is for the child.
@@ -57,6 +59,8 @@ extension ModeLook on Mode {
     Mode.picture => 'Pictures',
     Mode.sounds => 'Sounds',
     Mode.spell => 'Spell',
+    Mode.words => 'Words',
+    Mode.families => 'Families',
   };
 }
 
