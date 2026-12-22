@@ -101,7 +101,7 @@ void main() {
   });
 
   group('Sounds', () {
-    test('a new child meets s or a first: the card shows it and Owlivia says what it says', () {
+    test('a new child meets s or a first: the card teaches it with its picture, then asks with only "?"', () {
       final t = welcome(Hello.pickAGame).copyWith(learner: child()).on(const ModeChosen(Mode.sounds));
       final round = t.state.sounds;
       final first = round.target!;
@@ -112,9 +112,24 @@ void main() {
         Line.newLetter,
         LetterSays(first.letters.single),
         first.phoneme,
+        SayWord(first.keyWord),
         round.ask,
         first.phoneme,
       ]);
+      expect((t.state.shown, t.state.pictured), (first, first.keyWord), reason: 'taught all at once');
+      final teaching = t.state.on(const ClipStarted(Line.newLetter)).state;
+      expect(
+        (teaching.shown, teaching.pictured),
+        (first, first.keyWord),
+        reason: 'the teaching stays while it is said',
+      );
+      final asking = teaching.on(ClipStarted(round.ask)).state;
+      expect((asking.shown, asking.pictured), (null, null), reason: 'the letter and its picture would give it away');
+    });
+
+    test('a letter seen before is asked with nothing on the card', () {
+      final asking = sounds('mats').on(const Repeat()).state;
+      expect((asking.shown, asking.pictured), (null, null));
     });
 
     test('a letter seen before is asked by its sound only', () {
@@ -181,6 +196,7 @@ void main() {
         LetterName(letter('s')),
         LetterSays(letter('h')),
         Phoneme.sh,
+        const SayWord(Word('ship')),
         AskSound.which,
         Phoneme.sh,
       ]);

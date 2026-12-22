@@ -390,9 +390,6 @@ class _CardLetter extends StatelessWidget {
     if (round case SoundsRound(:final target?, :final typed) when typed > 0) {
       return Label(target.text.substring(0, typed), size: size, color: target.letters.first.color);
     }
-    if (round case SoundsRound(isNew: true, :final target?)) {
-      return Label(target.text, size: size, color: target.letters.first.color);
-    }
     if (hint != null) {
       return _BigLetter(letter: hint, color: hint.color.withValues(alpha: 0.3), size: size, lowerOnly: lower);
     }
