@@ -195,10 +195,13 @@ enum Line implements Clip {
   newLetter,
 
   /// Over the children's animals, before Sounds or Spell.
-  whoIsPlaying;
+  whoIsPlaying,
+
+  /// The question before a two-letter sound: "Which letters say" /sh/?
+  whichLettersSay;
 
   @override
-  String get rawName => _snake(name);
+  String get rawName => this == whichLettersSay ? 'ask_sounds_which' : _snake(name);
 }
 
 /// After a correct press that does not end the round.
