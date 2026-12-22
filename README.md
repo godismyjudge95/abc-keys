@@ -40,6 +40,8 @@ The release APK is signed with the Android debug key so it can be sideloaded wit
 
 `tools/release-android.sh notes.md` tests and builds the APK and publishes it as a GitHub release, tagged with the version in `pubspec.yaml`. The file is always named `abc-keys.apk`, because the web start screen links to `releases/latest/download/abc-keys.apk`.
 
+**Updates.** The Android app asks GitHub for the latest release when it starts, and when it comes back to the screen at most once an hour. If that release is newer, a dot shows on the grown-up gear, and the grown-up screen has an "Update to x.y.z" button. It downloads the APK and opens Android's installer, which installs it over the old app because every release has the same debug key. The first time, Android asks to allow ABC Keys to install apps. With no network the app says nothing. The web page checks `index.html` every 30 minutes and when the tab shows again, and reloads if a newer build is out and the start screen is showing. `lib/update/` holds this logic.
+
 ### Web build
 
 ```sh
