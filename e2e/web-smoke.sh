@@ -106,8 +106,8 @@ agent-browser press q >/dev/null
 sleep 0.4
 shot pictures-wrong
 
-# With no child yet, Sounds and Spell make one and start at once.
-for name in sounds spell; do
+# With no child yet, the modes that follow a child make one and start at once.
+for name in sounds spell words families; do
   mode "$name"
   sleep 3
   shot "mode-$name"
