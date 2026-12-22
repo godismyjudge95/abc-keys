@@ -168,7 +168,7 @@ final class SpellWord {
   /// [spelling] is the word with each two-letter box in brackets: "du[ck]". A [blend] word has two consonant sounds
   /// side by side that the child says as one chunk, such as "fr" in frog.
   SpellWord(String spelling, {this.blend = false})
-    : boxes = _boxes(spelling),
+    : boxes = graphemesOf(spelling),
       word = Word(spelling.replaceAll(RegExp(r'[\[\]]'), ''));
 
   final Word word;
@@ -189,11 +189,12 @@ final class SpellWord {
 
   @override
   String toString() => 'SpellWord(${word.text})';
-
-  static List<Grapheme> _boxes(String spelling) => [
-    for (final match in RegExp(r'\[(\w\w)\]|\w').allMatches(spelling)) Grapheme.of(match[1] ?? match[0]!),
-  ];
 }
+
+/// The spellings of [spelling], where each two-letter spelling is in brackets: "du[ck]" is d, u, ck.
+List<Grapheme> graphemesOf(String spelling) => [
+  for (final match in RegExp(r'\[(\w\w)\]|\w').allMatches(spelling)) Grapheme.of(match[1] ?? match[0]!),
+];
 
 /// The Spell words in teaching order.
 final List<SpellWord> spellWords = [

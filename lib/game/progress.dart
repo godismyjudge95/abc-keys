@@ -5,7 +5,8 @@ import 'phonics.dart';
 /// Days since 1970-01-01 in local time. The controller computes it; the rules only compare days.
 typedef Day = int;
 
-/// A thing a child learns: a spelling's sound in Sounds mode, or a word in Spell mode.
+/// A thing a child learns: a spelling's sound in Sounds mode, a word to spell in Spell mode, or a word to read in Words
+/// mode.
 sealed class Item {
   const Item();
 
@@ -65,22 +66,51 @@ final class WordItem extends Item {
   String toString() => id;
 }
 
+/// A Spell word in Words mode, where the child hears or reads it and picks its picture. Reading a word and spelling it
+/// are known apart.
+final class ReadItem extends Item {
+  const ReadItem(this.word);
+
+  final SpellWord word;
+
+  @override
+  String get id => 'read:${word.word.key}';
+
+  @override
+  int get unit => word.unit;
+
+  @override
+  bool operator ==(Object other) => other is ReadItem && other.word == word;
+
+  @override
+  int get hashCode => Object.hash(ReadItem, word);
+
+  @override
+  String toString() => id;
+}
+
 enum ItemKind {
   sound,
-  word;
+  word,
+  read;
 
   /// Every item of this kind, in teaching order.
   List<Item> get items => switch (this) {
     sound => [for (final grapheme in soundGraphemes) SoundItem(grapheme)],
     word => [for (final word in spellWords) WordItem(word)],
+    read => [for (final word in spellWords) ReadItem(word)],
   };
 
   /// The highest unit whose items a child at [unit] practises. Sounds stop at unit 7, where the spellings they ask for
-  /// end. Spell starts with the first eight words even in units 1 and 2, with the keyboard hint to help.
+  /// end. Spell and Words start with the first eight words even in units 1 and 2: Spell with the keyboard hint to help,
+  /// Words by ear.
   int reach(int unit) => switch (this) {
     sound => min(unit, soundGraphemes.last.unit),
-    word => max(unit, 3),
+    word || read => max(unit, 3),
   };
+
+  /// Sounds brings in spellings never seen a few at a time. Words are practice for sounds, so they have no such limit.
+  bool get paced => this == sound;
 }
 
 enum ItemStage { notSeen, learning, mastered }
@@ -218,6 +248,20 @@ final class Progress {
     _ => ItemStage.learning,
   };
 
+  /// Whether the child knows the sound of [grapheme]: its Sounds item is mastered, or a grown-up set a level above its
+  /// unit. A spelling that Sounds does not ask for, such as ck, is known when the letters that make its sound are.
+  bool knowsSound(Grapheme grapheme) {
+    if (grapheme.unit < manualUnit) return true;
+    if (soundGraphemes.contains(grapheme)) return stageOf(SoundItem(grapheme)) == ItemStage.mastered;
+    return grapheme.letters.toSet().any((it) => it.phoneme == grapheme.phoneme && knowsSound(it.grapheme));
+  }
+
+  /// The items of [kind] a child at this level practises, in teaching order.
+  List<Item> open(ItemKind kind) => [
+    for (final item in kind.items)
+      if (item.unit <= kind.reach(unit)) item,
+  ];
+
   Progress withManualUnit(int unit) => Progress(records: records, manualUnit: unit.clamp(firstUnit, lastUnit));
 
   Progress answered(Item item, Day today, {required bool firstTry, required bool missed}) {
@@ -231,18 +275,14 @@ final class Progress {
   ///   meets sounds a few at a time; then spellings being learned, the longest unseen first; then known ones due for
   ///   review; then other spellings of the open units at random. A spelling of a lower unit counts as review even when
   ///   it was never seen, because a grown-up who raises the level says the child knows it.
-  /// - Words: words missed or helped last time, the longest unseen first; then known words due for review; then other
-  ///   open words at random. A word is practice for sounds, so new words have no limit.
+  /// - Spell and Words: words missed or helped last time, the longest unseen first; then known words due for review;
+  ///   then other open words at random. A word is practice for sounds, so new words have no limit.
   ///
   /// Ties break at random. With fewer items than places, the chosen items repeat about evenly. The lesson is then
   /// shuffled, so a child cannot answer from the order. With three or more different items no item comes twice in a
   /// row; with two, a strict no-repeat rule would make them alternate, which a child can learn.
   List<Item> lesson(ItemKind kind, Day today, Random random) {
-    final reach = kind.reach(unit);
-    final open = [
-      for (final item in kind.items)
-        if (item.unit <= reach) item,
-    ];
+    final open = this.open(kind);
     final tieBreak = {for (final item in open) item: random.nextDouble()};
     List<Item> by(Iterable<Item> items, int Function(Item) day) => items.toList()
       ..sort(
@@ -253,22 +293,20 @@ final class Progress {
       );
 
     final picked = <Item>[
-      if (kind == ItemKind.sound) ...open.where((it) => records[it] == null && it.unit == unit).take(newPerLesson),
+      if (kind.paced) ...open.where((it) => records[it] == null && it.unit == unit).take(newPerLesson),
       ...by(
         open.where(
           (it) => switch (records[it]) {
             null => false,
             final r when r.mastered => false,
-            final r => kind == ItemKind.sound || r.streak == 0,
+            final r => kind.paced || r.streak == 0,
           },
         ),
         (it) => records[it]!.lastSeen,
       ),
       ...by(open.where((it) => records[it]?.mastered == true && records[it]!.due! <= today), (it) => records[it]!.due!),
     ];
-    final rest = open.where(
-      (it) => !picked.contains(it) && (kind == ItemKind.word || records[it] != null || it.unit < unit),
-    );
+    final rest = open.where((it) => !picked.contains(it) && (!kind.paced || records[it] != null || it.unit < unit));
     final chosen = [...picked, ...rest.toList()..shuffle(random)].take(lessonLength).toList();
     if (chosen.isEmpty) return chosen;
     final lesson = [for (var i = 0; i < lessonLength; i++) chosen[i % chosen.length]];
