@@ -643,7 +643,7 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
       _play([hello]),
     ]),
     Playing() => Transition(
-      state,
+      _teaching(state),
       _orElse(_ask(state.round), [
         if (state.shown case final shown?) _play([for (final letter in shown.letters) LetterName(letter)]),
       ]),
@@ -675,9 +675,9 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
     _ => Transition(state),
   },
   PlayAgain() => state.phase is AskingToPlayAgain ? _playAgain(state, random) : Transition(state),
-  // The prompt's first clip starts the next question, so the last answer leaves the card.
+  // The question's first clip starts it, so the last answer, or what was taught, leaves the card.
   ClipStarted(:final clip) => Transition(
-    _prompt(state.round).firstOrNull == clip ? state.copyWith(shown: null, pictured: state.round.picture) : state,
+    _questionStart(state.round) == clip ? state.copyWith(shown: null, pictured: state.round.picture) : state,
   ),
 };
 
@@ -694,7 +694,10 @@ Transition _begin(GameState state, Mode mode, Random random) {
   final learner = state.learner;
   if (mode.needsLearner && learner == null) return _chooseLearner(state, mode);
   final round = _start(mode, learner, random);
-  return Transition(GameState(round, state.phrases, learner: learner), _ask(round, before: [ModeIntro(mode)]));
+  return Transition(
+    _teaching(GameState(round, state.phrases, learner: learner)),
+    _ask(round, before: [ModeIntro(mode)]),
+  );
 }
 
 Transition _chooseLearner(GameState state, Mode mode) =>
@@ -730,7 +733,7 @@ SoundsRound _soundsAt(List<Grapheme> queue, int index, Progress progress, Random
 /// The key or tap that starts the new round is not an answer.
 Transition _playAgain(GameState state, Random random) {
   final round = _afterParty(state.round, state.learner, random);
-  return Transition(GameState(round, state.phrases, learner: state.learner), [
+  return Transition(_teaching(GameState(round, state.phrases, learner: state.learner)), [
     ..._ask(round, before: [_pick(Start.values, random)]),
     const React(Reaction.start),
   ]);
@@ -748,12 +751,25 @@ List<Clip> _prompt(Round round) => switch (round) {
   FindItRound(:final cue, :final target) => [cue.prompt(target)],
   AbcOrderRound(:final next) => [if (next != null) FindLetter(next)],
   SoundsRound(:final target?, :final isNew, :final misses, :final ask) => [
-    if (isNew && misses == 0) ...[Line.newLetter, ..._says(target)],
+    if (isNew && misses == 0) ...[Line.newLetter, ..._says(target), SayWord(target.keyWord)],
     ask,
     target.phoneme,
   ],
   SoundsRound() => const [],
   SpellRound(:final word, :final done) => [if (!done) AskSpell(word.word)],
+};
+
+/// The clip that starts the question itself. A new sound is taught first, so its question starts at [SoundsRound.ask].
+Clip? _questionStart(Round round) => switch (round) {
+  SoundsRound(target: _?, :final ask) => ask,
+  _ => _prompt(round).firstOrNull,
+};
+
+/// A new sound is taught before it is asked: the card shows it with its picture until the question starts. The
+/// question then shows only "?", because the letter and its picture would give the answer away.
+GameState _teaching(GameState state) => switch (state.round) {
+  SoundsRound(:final target?, isNew: true, misses: 0) => state.copyWith(shown: target, pictured: target.keyWord),
+  _ => state,
 };
 
 /// Plays [before], then the round's prompt, and waits for the child to answer it. Play has no prompt to wait on.
@@ -798,7 +814,7 @@ Round _settled(Round round) => switch (round) {
 
 Transition _prompted(GameState state) {
   final round = _settled(state.round);
-  return Transition(state.copyWith(round: round, phase: const Playing()), _ask(round));
+  return Transition(_teaching(state.copyWith(round: round, phase: const Playing())), _ask(round));
 }
 
 Transition _press(GameState state, Letter letter, Random random) {
