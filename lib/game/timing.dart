@@ -9,6 +9,9 @@ abstract final class Timing {
   /// The time with no press after a prompt ends before the hint shows more.
   static const idle = Duration(milliseconds: 8000);
 
+  /// A key waits this long before it counts. Another key in that time makes both a mash.
+  static const mashWindow = Duration(milliseconds: 250);
+
   /// The silence after each clip in a Play effect.
   static const gap = Duration(milliseconds: 450);
 }

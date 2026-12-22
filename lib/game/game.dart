@@ -485,11 +485,25 @@ final class Playing extends Phase {
 }
 
 /// After an answer that does not start a party. Young children often press the same key again, so a press counts for
-/// nothing until [Settled] goes back to [Playing] and says the next prompt. The one exception is the right answer to a
-/// question the child already heard: the next letter in A to Z, or the target, or its first key, after a miss.
+/// nothing until [Settled] goes back to [Playing] and says the next prompt. The one exception is the first press, when
+/// it is the right answer to a question the child already heard: the next letter in A to Z, or the target, or its
+/// first key, after a miss. [presses] counts the keys pressed meanwhile. [calm] is set once the child mashed the keys
+/// or kept guessing; the next prompt then starts with a calm line.
 final class Settling extends Phase {
-  const Settling();
+  const Settling({this.presses = 0, this.calm = false});
+
+  final int presses;
+  final bool calm;
+
+  @override
+  bool operator ==(Object other) => other is Settling && other.presses == presses && other.calm == calm;
+
+  @override
+  int get hashCode => Object.hash(Settling, presses, calm);
 }
+
+/// The most keys pressed while an answer is said that are still not guessing.
+const guessPresses = 2;
 
 final class Celebrating extends Phase {
   const Celebrating();
@@ -603,6 +617,11 @@ final class ModeChosen extends GameEvent {
 
 final class Repeat extends GameEvent {
   const Repeat();
+}
+
+/// The child is mashing the keyboard: many keys at once or in a quick burst. None of them is an answer.
+final class Mashing extends GameEvent {
+  const Mashing();
 }
 
 /// A tap on a Words picture, or its number key: [index] counts from 0 in [WordsRound.choices]. While
@@ -807,14 +826,27 @@ Transition reduce(GameState state, GameEvent event, Random random) => switch (ev
     Playing() => _press(state, letter, random),
     // Words takes pictures, not letters.
     Settling() when state.round is WordsRound => Transition(state),
-    Settling() =>
-      _takesWhileSettling(state.round, letter)
+    Settling(:final presses, :final calm) =>
+      presses == 0 && _takesWhileSettling(state.round, letter)
           ? _press(state.copyWith(phase: const Playing()), letter, random)
-          : Transition(state, const [Settle()]),
+          : Transition(
+              state.copyWith(
+                phase: Settling(presses: presses + 1, calm: calm || presses + 1 > guessPresses),
+              ),
+              const [Settle()],
+            ),
     Celebrating() || ChoosingLearner() => Transition(state),
     AskingToPlayAgain() => _playAgain(state, random),
   },
   Settled() => state.phase is Settling ? _prompted(state, random) : Transition(state),
+  // Mashing does not cut off what is said. Once the keys stop, a calm line comes before the prompt.
+  Mashing() => switch (state.phase) {
+    Playing() => Transition(state.copyWith(phase: const Settling(calm: true)), const [Settle()]),
+    Settling(:final presses) => Transition(state.copyWith(phase: Settling(presses: presses, calm: true)), const [
+      Settle(),
+    ]),
+    _ => Transition(state),
+  },
   Idle() => switch (_waited(state.round)) {
     final waited? when state.phase is Playing => Transition(state.copyWith(round: waited), const [WatchIdle()]),
     _ => Transition(state),
@@ -1023,7 +1055,8 @@ Round _settled(Round round, Learner? learner, Random random) => switch (round) {
 
 Transition _prompted(GameState state, Random random) {
   final round = _settled(state.round, state.learner, random);
-  return Transition(_teaching(state.copyWith(round: round, phase: const Playing())), _ask(round));
+  final calm = [if (state.phase case Settling(calm: true)) _pick(Calm.values, random)];
+  return Transition(_teaching(state.copyWith(round: round, phase: const Playing())), _ask(round, before: calm));
 }
 
 Transition _press(GameState state, Letter letter, Random random) {

@@ -124,6 +124,10 @@ retry_oops	Oops! Try again!
 retry_not_quite	Not quite! Try again!
 retry_uh_oh	Uh oh! Try again!
 retry_whoops	Whoops! Try again!
+calm_one_key	Whoa, so many keys! Let's press just one.
+calm_listen_first	Slow down! Listen first, then press one key.
+calm_stop_and_think	Hmm, let's stop and think. Listen again!
+calm_no_rush	No rush! Take your time.
 party_you_did_it	You did it!
 party_five_stars	Five stars! You did it!
 party_woohoo	Woohoo!
