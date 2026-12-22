@@ -2,7 +2,7 @@ import 'letter.dart';
 import 'mode.dart';
 
 /// One recorded line. [rawName] names its file in assets/audio; tools/clips.tsv and tools/gen-audio.sh use the same names.
-sealed class Clip {
+abstract class Clip {
   const Clip();
 
   String get rawName;
