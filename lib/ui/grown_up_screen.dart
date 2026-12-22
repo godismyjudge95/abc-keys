@@ -148,10 +148,10 @@ class _ChildRowState extends State<_ChildRow> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    for (final letter in lettersInOrder)
+                    for (final grapheme in soundGraphemes)
                       Padding(
                         padding: const EdgeInsets.only(right: 2),
-                        child: _LetterChip(letter.lower, progress.stageOf(SoundItem(letter.grapheme))),
+                        child: _LetterChip(grapheme.text, progress.stageOf(SoundItem(grapheme))),
                       ),
                   ],
                 ),

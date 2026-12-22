@@ -103,10 +103,12 @@ final List<Letter> lettersInOrder = [
       if (text.length == 1) Letter.of(text),
 ];
 
-/// The single letters that [unit] teaches.
-List<Letter> lettersOfUnit(int unit) => [
-  for (final text in unitSpellings[unit - 1])
-    if (text.length == 1) Letter.of(text),
+/// The spellings Sounds mode asks for, in teaching order: every single letter, and each two-letter spelling whose sound
+/// no single letter makes. ck, ll and gg are left out: "which letters say /k/" would have three right answers.
+final List<Grapheme> soundGraphemes = [
+  for (final unit in unitSpellings)
+    for (final text in unit)
+      if (text.length == 1 || !Letter.values.any((it) => it.phoneme == _digraphs[text])) Grapheme.of(text),
 ];
 
 extension LetterSound on Letter {

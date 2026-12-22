@@ -6,9 +6,12 @@ void main() {
   test('every letter is in exactly one unit, in the Letters and Sounds order', () {
     expect(lettersInOrder.map((it) => it.lower).join(), 'satpinmdgockeurhbfljvwxyzq');
     expect(lettersInOrder.toSet(), Letter.values.toSet());
-    expect([for (var unit = 1; unit <= lastUnit; unit++) lettersOfUnit(unit).length], [4, 4, 4, 3, 4, 7, 0, 0]);
+    expect(
+      [for (var unit = 1; unit <= lastUnit; unit++) lettersInOrder.where((it) => it.unit == unit).length],
+      [4, 4, 4, 3, 4, 7, 0, 0],
+    );
     for (final letter in Letter.values) {
-      expect(lettersOfUnit(letter.unit), contains(letter));
+      expect(unitSpellings[letter.unit - 1], contains(letter.lower));
     }
   });
 
