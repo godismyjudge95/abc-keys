@@ -31,6 +31,9 @@ final class SoundBoard implements Sounds {
   SoundHandle? _playing;
   var _muted = false;
 
+  /// Set while the audio device settles after [unmute] started it again.
+  Future<void>? _settling;
+
   var _queue = Completer<void>()..complete();
 
   /// Starts the audio engine and loads every clip. [onProgress] gets the share loaded, from 0 to 1.
@@ -64,6 +67,7 @@ final class SoundBoard implements Sounds {
     _stop();
     final queue = _queue = Completer<void>();
     () async {
+      if (_settling case final settling?) await settling;
       for (final clip in clips) {
         if (_muted || queue.isCompleted) break;
         final source = _sources[clip]!;
@@ -86,11 +90,17 @@ final class SoundBoard implements Sounds {
   void unmute() {
     _muted = false;
     _keepDeviceRunning(true);
+    late final Future<void> settling;
+    settling = Future<void>.delayed(Timing.deviceStart, () {
+      if (identical(_settling, settling)) _settling = null;
+    });
+    _settling = settling;
   }
 
   /// By default the engine stops the audio device after half a second of silence, and the next clip starts it again. On
-  /// an Android phone that restart can say the start of the clip twice ("what what starts with"). So the device runs
-  /// all the time the game is on the screen, and stops while it is not, to save the battery.
+  /// Android 10 and older, miniaudio's OpenSL backend plays one buffer twice after a restart, so the clip says its start
+  /// twice ("what what starts with"). So the device runs all the time the game is on the screen, and stops while it is
+  /// not, to save the battery. After that stop, [_settling] lets the doubled buffer be silence.
   static void _keepDeviceRunning(bool keep) => SoLoud.instance.setAudioDeviceIdleTimeout(keep ? null : Duration.zero);
 
   void _stop() {

@@ -14,4 +14,7 @@ abstract final class Timing {
 
   /// The silence after each clip in a Play effect.
   static const gap = Duration(milliseconds: 450);
+
+  /// The silence before the first clip after the app comes back, while the audio device starts again.
+  static const deviceStart = Duration(milliseconds: 500);
 }
