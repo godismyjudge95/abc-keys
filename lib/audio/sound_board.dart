@@ -37,6 +37,7 @@ final class SoundBoard implements Sounds {
   static Future<SoundBoard> load({required void Function(double) onProgress}) async {
     final soloud = SoLoud.instance;
     if (!soloud.isInitialized) await soloud.init();
+    _keepDeviceRunning(true);
     // On the web each file is a network round trip, so the files download [_fetchLanes] at a time: each download
     // starts when the one [_fetchLanes] places before it ends. The engine still takes them one at a time, as on the
     // web many engine loads at once never finish.
@@ -78,10 +79,19 @@ final class SoundBoard implements Sounds {
   void mute() {
     _muted = true;
     _stop();
+    _keepDeviceRunning(false);
   }
 
   @override
-  void unmute() => _muted = false;
+  void unmute() {
+    _muted = false;
+    _keepDeviceRunning(true);
+  }
+
+  /// By default the engine stops the audio device after half a second of silence, and the next clip starts it again. On
+  /// an Android phone that restart can say the start of the clip twice ("what what starts with"). So the device runs
+  /// all the time the game is on the screen, and stops while it is not, to save the battery.
+  static void _keepDeviceRunning(bool keep) => SoLoud.instance.setAudioDeviceIdleTimeout(keep ? null : Duration.zero);
 
   void _stop() {
     if (!_queue.isCompleted) _queue.complete();
